@@ -89,6 +89,23 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // 參加者資料（網站 / IG / FB）：同營的人看得到；只能寫自己的
+    function okUrl(v) { return v is string && (v == '' || v.matches('https?://[^\\s]+')); }
+    match /artifacts/camp2-portal/camps/{camp}/profiles/{mid} {
+      allow read: if inCamp(camp) || isAdmin();
+      allow create, update: if inCamp(camp)
+                    && mid == me().id
+                    && request.resource.data.keys().hasOnly(['mid', 'name', 'uid', 'site', 'ig', 'fb', 'updatedAt'])
+                    && request.resource.data.mid == mid
+                    && request.resource.data.name == me().name
+                    && request.resource.data.uid == request.auth.uid
+                    && okUrl(request.resource.data.site)
+                    && okUrl(request.resource.data.ig)
+                    && okUrl(request.resource.data.fb)
+                    && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // 回饋
     match /artifacts/camp2-portal/camps/{camp}/comments/{docId} {
       allow read: if inCamp(camp) || isAdmin();

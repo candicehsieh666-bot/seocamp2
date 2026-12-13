@@ -209,6 +209,14 @@
             }
         };
 
+        // 【參加者資料】登入後要先填：SEO 營填網站、社群營填 IG 或 FB（至少一個）。教練不用填
+        const PROFILE_FIELDS = {
+            seo:    { fields: [{ key: 'site', label: '你的網站', placeholder: '例如 https://你的網站.com' }], need: 'all' },
+            social: { fields: [{ key: 'ig', label: 'Instagram', placeholder: '例如 https://www.instagram.com/帳號 或 @帳號' },
+                               { key: 'fb', label: 'Facebook 粉專', placeholder: '例如 https://www.facebook.com/粉專名稱' }], need: 'any' }
+        };
+        const PROFILE_LABEL = { site: '網站', ig: 'IG', fb: 'FB' };
+
         // 【保證金規則】每個營隊各自計算
         const DEPOSIT_TOTAL = 3000;
         const PENALTY_WORK = 500;       // 沒交或遲交一次
@@ -265,6 +273,7 @@
             alert:   "M12 3.8 2.9 19.6h18.2zM12 9.8v4.1M12 16.8v.1",
             sparkle: "m11 3.8 1.5 4.2 4.2 1.5-4.2 1.5L11 15.2 9.5 11 5.3 9.5 9.5 8zM18 14.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z",
             inbox:   "M3.6 13.2h4.2l1.2 2.6h6l1.2-2.6h4.2M4.7 13.2 7 4.8h10l2.3 8.4v6.4h-14.6z",
+            globe:   "M12 3.9a8.1 8.1 0 1 0 0 16.2 8.1 8.1 0 0 0 0-16.2zM3.9 12h16.2M12 3.9c2.2 2.3 3.3 5 3.3 8.1s-1.1 5.8-3.3 8.1c-2.2-2.3-3.3-5-3.3-8.1s1.1-5.8 3.3-8.1z",
             shield:  "M12 3.5 5 6.3v5.2c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.3z",
             users:   "M9 11.2a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8zM3.4 19.6c.4-3.2 2.8-5.4 5.6-5.4s5.2 2.2 5.6 5.4M16 11a2.8 2.8 0 1 0 0-5.6M17.4 14.4c1.8.6 3 2.4 3.2 5.2"
         };
@@ -496,6 +505,82 @@
             );
         }
 
+        // 把使用者輸入整理成完整網址；@帳號 會轉成 IG / FB 網址
+        function normalizeProfileUrl(key, raw) {
+            let v = (raw || '').trim().replace(/\s+/g, '');
+            if (!v) return '';
+            if (/^https?:\/\//i.test(v)) return v;
+            const handle = v.replace(/^@/, '');
+            if (key === 'ig' && /^[\w.]+$/.test(handle) && !/\.(com|tw|net)/i.test(handle)) return `https://www.instagram.com/${handle}/`;
+            if (key === 'fb' && /^[\w.\-]+$/.test(handle) && !/\.(com|tw|net)/i.test(handle)) return `https://www.facebook.com/${handle}`;
+            if (/^[^\s/]+\.[^\s]+$/.test(v)) return 'https://' + v;
+            return v;
+        }
+
+        /* 填寫（或修改）參加的網站、IG / FB */
+        function ProfileScreen({ camps, profiles, onSave, onCancel, name }) {
+            const [vals, setVals] = useState(() => Object.fromEntries(camps.map(c => [c,
+                Object.fromEntries(PROFILE_FIELDS[c].fields.map(f => [f.key, (profiles[c] && profiles[c][f.key]) || '']))])));
+            const [err, setErr] = useState('');
+            const [busy, setBusy] = useState(false);
+            const save = async () => {
+                setErr('');
+                const out = {};
+                for (const c of camps) {
+                    const cfg = PROFILE_FIELDS[c];
+                    const v = Object.fromEntries(cfg.fields.map(f => [f.key, normalizeProfileUrl(f.key, vals[c][f.key])]));
+                    const filled = cfg.fields.filter(f => v[f.key]);
+                    if (cfg.need === 'all' && filled.length < cfg.fields.length) { setErr(`請填寫${CAMPS[c].title}的${cfg.fields.map(f => f.label).join('、')}`); return; }
+                    if (cfg.need === 'any' && filled.length === 0) { setErr(`${CAMPS[c].title}請至少填一個：${cfg.fields.map(f => f.label).join(' 或 ')}`); return; }
+                    const bad = filled.find(f => !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(v[f.key]));
+                    if (bad) { setErr(`「${bad.label}」看起來不是網址，請貼上完整網址`); return; }
+                    out[c] = v;
+                }
+                setBusy(true);
+                try { for (const c of camps) await onSave(c, out[c]); }
+                catch (e) { setErr('儲存失敗，請重新整理再試一次'); }
+                finally { setBusy(false); }
+            };
+            return (
+                <div className={onCancel ? '' : 'min-h-screen flex items-center justify-center p-6'}>
+                    <div className="w-full max-w-md mx-auto pop-in">
+                        {!onCancel && (
+                            <div className="text-center mb-6">
+                                <h1 className="text-[28px] font-bold leading-snug">歡迎，{name}！</h1>
+                                <p className="text-[16px] text-ink-soft mt-2 leading-relaxed">開始之前，先留下你這次陪跑要經營的地方，<br />教練和同學回饋時會用到。之後隨時可以修改。</p>
+                            </div>
+                        )}
+                        <div className="sticker hero p-6 space-y-6">
+                            {camps.map(c => (
+                                <div key={c}>
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <span className="text-[13px] font-bold px-2.5 py-0.5 rounded-full text-white" style={{ background: CAMPS[c].color }}>{CAMPS[c].title}</span>
+                                        {PROFILE_FIELDS[c].need === 'any' && <span className="text-[14px] text-ink-soft">至少填一個</span>}
+                                    </div>
+                                    <div className="space-y-3">
+                                        {PROFILE_FIELDS[c].fields.map(f => (
+                                            <label key={f.key} className="block">
+                                                <span className="text-[14px] font-bold">{f.label}</span>
+                                                <input value={vals[c][f.key]} inputMode="url" autoCapitalize="none" autoCorrect="off"
+                                                    onChange={e => { const x = e.target.value; setVals(prev => ({ ...prev, [c]: { ...prev[c], [f.key]: x } })); }}
+                                                    placeholder={f.placeholder}
+                                                    className="mt-1 w-full sticker-sm px-4 py-3 text-[16px] outline-none bg-surface block" />
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                            {err && <p className="text-[14px] text-bad">{err}</p>}
+                            <div className="flex gap-3">
+                                {onCancel && <button onClick={onCancel} className="px-5 py-3 text-[16px] text-ink-soft rounded-xl hover:bg-black/5">取消</button>}
+                                <button onClick={save} disabled={busy} className="flex-1 sticker-sm pressable py-3 text-[17px] bg-accent text-white">{busy ? '儲存中…' : (onCancel ? '儲存' : '儲存，開始使用')}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
         function NotMemberScreen({ email, onLogout }) {
             return (
                 <div className="min-h-screen flex items-center justify-center p-6">
@@ -660,7 +745,7 @@
 
         /* --- 主程式 --------------------------------------------------- */
 
-        const emptyCamp = () => ({ assignments: [], comments: [], roster: [], loaded: false });
+        const emptyCamp = () => ({ assignments: [], comments: [], roster: [], profiles: {}, profilesLoaded: false, loaded: false });
 
         function App() {
             const [authUser, setAuthUser] = useState(undefined);   // undefined = 還在確認
@@ -674,7 +759,8 @@
             const [adminTab, setAdminTab] = useState('overview');
             const [peerWeek, setPeerWeek] = useState(null);
             const [openWork, setOpenWork] = useState(null);
-            const [editingId, setEditingId] = useState(null);   // 正在編輯哪一則回饋   // 作品牆：正在看哪一份作品的回饋
+            const [editingId, setEditingId] = useState(null);   // 正在編輯哪一則回饋
+            const [editProfile, setEditProfile] = useState(false);   // 作品牆：正在看哪一份作品的回饋
             useEffect(() => {
                 if (!openWork) return;
                 const onKey = (e) => { if (e.key === 'Escape') setOpenWork(null); };
@@ -777,6 +863,9 @@
                     unsubs.push(fb.onSnapshot(docRef('camps', k),
                         d => patch(k, { roster: (d.exists() && d.data().members) || [] }),
                         e => console.warn(k, 'roster', e)));
+                    unsubs.push(fb.onSnapshot(col('camps', k, 'profiles'),
+                        s => patch(k, { profiles: Object.fromEntries(s.docs.map(d => [d.id, d.data()])), profilesLoaded: true }),
+                        e => { console.warn(k, 'profiles', e); patch(k, { profilesLoaded: true }); }));
                 });
                 unsubs.push(fb.onSnapshot(docRef('meta', 'announcement'),
                     d => setAnnouncement(d.exists() ? (d.data().text || '') : ''), () => {}));
@@ -888,6 +977,14 @@
                 showToast(finishing ? '這次的回饋全部完成了！' : '回饋送出了', finishing);
             };
 
+            const saveProfile = async (k, v) => {
+                const fb = window.fb;
+                await fb.setDoc(docRef('camps', k, 'profiles', myId), {
+                    mid: myId, name: member.name, uid: authUser.uid, site: v.site || '', ig: v.ig || '', fb: v.fb || '',
+                    updatedAt: fb.serverTimestamp()
+                });
+            };
+
             const saveEdit = async (k, c, text) => {
                 const fb = window.fb;
                 try {
@@ -932,6 +1029,22 @@
             if (member === undefined) return null;
             if (member === null || myCamps.length === 0) return <NotMemberScreen email={authUser.email} onLogout={doLogout} />;
 
+            // 第一次登入：先填網站 / IG / FB（教練不用）
+            const profileCamps = myCamps.filter(c => (member.roles || {})[c] && roleIn(c) !== 'coach');
+            if (profileCamps.some(c => !data[c].profilesLoaded)) return null;
+            const missingProfile = profileCamps.filter(c => {
+                const pr = data[c].profiles[myId];
+                const cfg = PROFILE_FIELDS[c];
+                if (!pr) return true;
+                const filled = cfg.fields.filter(f => pr[f.key]).length;
+                return cfg.need === 'all' ? filled < cfg.fields.length : filled === 0;
+            });
+            if (missingProfile.length) {
+                return <ProfileScreen name={member.name} camps={missingProfile}
+                    profiles={Object.fromEntries(missingProfile.map(c => [c, data[c].profiles[myId]]))}
+                    onSave={async (c, v) => { await saveProfile(c, v); }} />;
+            }
+
             /* --- 共用 --------------------------------------------- */
             const k = activeCamp;
             const myRole = roleIn(k);
@@ -973,6 +1086,25 @@
                     ))}
                 </div>
             );
+
+            /* 某人在這一營留的網站 / IG / FB 小連結 */
+            const ProfileLinks = ({ mid, size = 13 }) => {
+                const pr = cd.profiles[mid];
+                if (!pr) return null;
+                const items = ['site', 'ig', 'fb'].filter(x => pr[x]);
+                if (!items.length) return null;
+                return (
+                    <span className="inline-flex items-center gap-2 flex-wrap">
+                        {items.map(x => (
+                            <button key={x} onClick={(e) => { e.stopPropagation(); openLink(pr[x]); }}
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 bg-accent-soft text-accent-deep hover:brightness-95"
+                                style={{ fontSize: size }} title={pr[x]}>
+                                <Ico name="globe" size={size} />{PROFILE_LABEL[x]}
+                            </button>
+                        ))}
+                    </span>
+                );
+            };
 
             /* 一則回饋 */
             const CommentItem = ({ c, a }) => {
@@ -1037,6 +1169,7 @@
                                 <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 mt-0.5 text-left block max-w-full truncate">
                                     {hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span>
                                 </button>
+                                <div className="mt-1">{ProfileLinks({ mid: a.mid })}</div>
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {!isSelf && (iCommented || duty) && (
@@ -1097,6 +1230,7 @@
                                     </span>
                                 )}
                             </div>
+                            {ProfileLinks({ mid: a.mid })}
                             <button onClick={() => openLink(a.url)} className="text-[14px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">{a.url}</button>
                             <div className="text-[13px] text-ink-muted tnum">
                                 {a.role === 'student' && peerOn(a.week) ? `同學回饋 ${pc}/${PEERS_PER_WEEK}${coachDone(k, a) ? '・教練 ✓' : ''}` : a.role === 'student' ? (coachDone(k, a) ? '教練 ✓' : '等教練回饋') : a.role === 'guest' ? (coachDone(k, a) ? '教練 ✓' : '等教練回饋') : '自由留言'}
@@ -1131,6 +1265,7 @@
                                     {a.role === 'student' && tsOf(a) > dueOf(a.week) && <span className="text-[13px] font-normal text-warn">遲交</span>}
                                 </div>
                                 <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">打開作品：{hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span></button>
+                                <div className="mt-1">{ProfileLinks({ mid: a.mid })}</div>
                             </div>
                             <span className={`text-[16px] shrink-0 flex items-center gap-1.5 ${done ? 'text-ok' : 'text-accent'}`}>
                                 <Ico name={done ? 'check' : 'square'} size={16} />{done ? '已回饋' : '待回饋'}
@@ -1234,6 +1369,13 @@
                                             </p>
                                         </div>
                                         {CampTabs()}
+                                        {(member.roles || {})[k] && roleIn(k) !== 'coach' && (
+                                            <div className="-mt-3 mb-7 flex items-center gap-2 flex-wrap text-[14px] text-ink-soft">
+                                                <span>你在{CAMPS[k].short}營留的：</span>
+                                                {ProfileLinks({ mid: myId, size: 14 })}
+                                                <button onClick={() => setEditProfile(true)} className="text-accent-deep underline underline-offset-4">修改</button>
+                                            </div>
+                                        )}
                                         {todo > 0 && (
                                             <button onClick={() => { setView('admin'); setAdminTab('overview'); }}
                                                 className="w-full sticker p-4 mb-8 text-left text-[16px] flex items-center gap-2 bg-accent-soft">
@@ -1604,6 +1746,16 @@
                     {toast && (
                         <div className="fixed left-1/2 -translate-x-1/2 bottom-24 lg:bottom-10 z-50 pop-in sticker px-6 py-3 text-[16px] bg-accent text-white">{toast}</div>
                     )}
+                    {editProfile && ReactDOM.createPortal(
+                        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true">
+                            <div className="absolute inset-0 bg-black/40" onClick={() => setEditProfile(false)}></div>
+                            <div className="relative w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 sm:p-5" style={{ background: 'var(--paper)' }}>
+                                <div className="text-[18px] font-bold mb-4">修改你在{CAMPS[k].short}營留的資料</div>
+                                <ProfileScreen name={member.name} camps={[k]} profiles={{ [k]: cd.profiles[myId] }}
+                                    onSave={async (c, v) => { await saveProfile(c, v); setEditProfile(false); showToast('已更新'); }}
+                                    onCancel={() => setEditProfile(false)} />
+                            </div>
+                        </div>, document.body)}
                     {confetti.length > 0 && (
                         <div className="confetti-layer">
                             {confetti.map(p => (
