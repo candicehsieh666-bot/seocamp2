@@ -129,6 +129,18 @@
     <div id="loading-overlay">準備中…</div>
     <div id="root"></div>
 
+    <script>
+        /* 從 LINE 點開時，自動改用手機的 Safari / Chrome 開啟（LINE 內建瀏覽器沒辦法用 Google 登入） */
+        (function () {
+            try {
+                var u = new URL(location.href);
+                if (/Line\//i.test(navigator.userAgent) && !u.searchParams.has('openExternalBrowser')) {
+                    u.searchParams.set('openExternalBrowser', '1');
+                    location.replace(u.toString());
+                }
+            } catch (e) {}
+        })();
+    </script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
         import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDocs, setDoc, writeBatch, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -454,7 +466,13 @@
                             {IN_APP_BROWSER && (
                                 <div className="sticker-sm p-4 mb-5 text-[14px] leading-relaxed" style={{ boxShadow: 'none', background: '#FFF6E0' }}>
                                     <b>看起來你是從 LINE / IG / FB 裡打開的</b><br />
-                                    Google 不允許在這裡登入。請點右上角「⋯」，選「用瀏覽器開啟」（Safari / Chrome）再登入。
+                                    Google 不允許在這裡登入。請點右上角「⋯」，選「用瀏覽器開啟」；或按下面的按鈕複製網址，貼到 Safari / Chrome。
+                                    <button onClick={() => {
+                                        const url = location.origin + location.pathname;
+                                        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
+                                            () => alert('網址已複製，請打開 Safari 或 Chrome 貼上'),
+                                            () => prompt('請複製這個網址，貼到 Safari 或 Chrome', url));
+                                    }} className="mt-3 w-full rounded-xl py-2 text-[15px] font-bold bg-white" style={{ border: '1px solid var(--line)' }}>複製網址</button>
                                 </div>
                             )}
                             <p className="text-[16px] text-ink-soft mb-5 leading-relaxed">請用<b>報名時填寫的 Gmail</b> 登入，系統會自動帶你到你報名的營隊。</p>
@@ -709,8 +727,11 @@
                 try {
                     await fb.signInWithPopup(fb.auth, fb.provider);
                 } catch (e) {
-                    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
-                        try { await fb.signInWithRedirect(fb.auth, fb.provider); } catch (e2) { setLoginError('登入失敗：' + e2.message); }
+                    // 不改用「跳轉登入」：iPhone 的 Safari 和 App 內建瀏覽器會卡在 missing initial state 的錯誤頁
+                    if (e.code === 'auth/popup-blocked') {
+                        setLoginError('登入視窗被瀏覽器擋住了，請再按一次登入按鈕。還是不行的話，請改用 Safari 或 Chrome 開啟這個網址。');
+                    } else if (e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/web-storage-unsupported') {
+                        setLoginError('這個瀏覽器沒辦法用 Google 登入，請複製網址，改用 Safari 或 Chrome 開啟。');
                     } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
                         setLoginError('登入失敗：' + (e.code === 'auth/unauthorized-domain' ? '這個網址還沒在 Firebase 設定成可登入的網域' : e.message));
                     }
