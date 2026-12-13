@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ================= 第一屆（seo-camp-portal-v1）：原樣保留 ================= */
+    match /artifacts/seo-camp-portal-v1/public/data/{collection}/{docId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && collection != 'config'
+                    && request.resource.data.uid is string
+                    && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null
+                    && collection != 'config'
+                    && resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null
+                    && collection != 'config'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
+    }
+    match /artifacts/seo-camp-portal-v1/public/data/config/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /artifacts/seo-camp-portal-v1/public/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    /* ================= 第二屆（camp2-portal） ================= */
+
+    // 用 Google 登入、email 已驗證
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function memberPath() {
+      return /databases/$(database)/documents/artifacts/camp2-portal/members/$(myEmail());
+    }
+    function isMember() { return signedIn() && exists(memberPath()); }
+    function me() { return get(memberPath()).data; }
+    function isAdmin() { return isMember() && me().get('admin', false) == true; }
+    function inCamp(camp) { return isMember() && camp in me().get('roles', {}); }
+
+    // 學員名單：每個人只讀得到自己那一筆，管理員可以讀寫全部
+    match /artifacts/camp2-portal/members/{email} {
+      allow read: if signedIn() && (email == myEmail() || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // 公告
+    match /artifacts/camp2-portal/meta/{docId} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // 各營的名單（只有 id、名字、角色，沒有 email）
+    match /artifacts/camp2-portal/camps/{camp} {
+      allow read: if inCamp(camp) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // 作業
+    match /artifacts/camp2-portal/camps/{camp}/assignments/{docId} {
+      allow read: if inCamp(camp) || isAdmin();
+      allow create: if inCamp(camp)
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.mid == me().id
+                    && request.resource.data.name == me().name
+                    && request.resource.data.role == me().roles[camp]
+                    && request.resource.data.week is int
+                    && request.resource.data.url is string
+                    && request.resource.data.createdAt == request.time;   // 時間由伺服器決定，不能假造
+      allow delete: if (inCamp(camp) && resource.data.uid == request.auth.uid) || isAdmin();
+      allow update: if false;
+    }
+
+    // 回饋
+    match /artifacts/camp2-portal/camps/{camp}/comments/{docId} {
+      allow read: if inCamp(camp) || isAdmin();
+      allow create: if (inCamp(camp) || isAdmin())
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.mid == me().id
+                    && request.resource.data.name == me().name
+                    && request.resource.data.isCoach == isAdmin()            // 只有教練的回饋會標「教練回饋」
+                    && request.resource.data.text is string
+                    && request.resource.data.likedBy.size() == 0
+                    && request.resource.data.createdAt == request.time;
+      allow delete: if ((inCamp(camp) || isAdmin()) && resource.data.uid == request.auth.uid) || isAdmin();
+      // 送出後內容不能改，只開放按讚
+      allow update: if (inCamp(camp) || isAdmin())
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
+    }
+  }
+}

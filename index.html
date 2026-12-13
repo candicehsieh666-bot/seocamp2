@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEO × 社群陪跑營｜作業繳交區</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+    <script src="logic.js"></script>
+
+    <script>
+        /* ============================================================
+           【配色主題】想換顏色改這一行：'blue' / 'brown' / 'purple'
+           ============================================================ */
+        const THEME_NAME = 'blue';
+
+        const THEMES = {
+            blue: {
+                paper: '#F6F7F9', surface: '#FFFFFF', speck: 'rgba(30,58,95,.05)',
+                ink:    { DEFAULT: '#1E2F45', soft: '#3F536B', muted: '#66788E', faint: '#9AA8B8' },
+                accent: { DEFAULT: '#3D8BCD', deep: '#2A6BA5', soft: '#E2EFFA', line: '#B9D8F2' },
+                highlight: '#C6E3F8'
+            },
+            brown: {
+                paper: '#FDF5E9', surface: '#FFFDF9', speck: 'rgba(93,62,35,.055)',
+                ink:    { DEFAULT: '#3D2A1A', soft: '#6B5340', muted: '#93806D', faint: '#BCAA97' },
+                accent: { DEFAULT: '#B4703A', deep: '#8A5124', soft: '#FBE7D0', line: '#E8C9A6' },
+                highlight: '#FBD9A5'
+            },
+            purple: {
+                paper: '#F7F1FD', surface: '#FFFDFF', speck: 'rgba(60,35,95,.055)',
+                ink:    { DEFAULT: '#33224D', soft: '#584472', muted: '#8A79A3', faint: '#B7AACB' },
+                accent: { DEFAULT: '#8B4FD1', deep: '#66339F', soft: '#F0E4FD', line: '#DCC6F5' },
+                highlight: '#E6CDFB'
+            }
+        };
+
+        const STATUS = { ok: '#0ca30c', warn: '#fab219', bad: '#d03b3b' };
+        const POP = ['#3D8BCD', '#4FB0A5', '#7B8FD4', '#5BA9E0', '#6FA96F', '#9B7BC4', '#4A9DBF', '#E4913F'];
+        const T = THEMES[THEME_NAME] || THEMES.blue;
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: T.paper, surface: T.surface, ink: T.ink,
+                        accent: { DEFAULT: 'var(--accent)', deep: 'var(--accent-deep)', soft: 'var(--accent-soft)', line: 'var(--accent-line)' },
+                        ok: STATUS.ok, warn: STATUS.warn, bad: STATUS.bad, highlight: 'var(--highlight)'
+                    }
+                }
+            }
+        };
+
+        (function () {
+            const r = document.documentElement.style;
+            r.setProperty('--paper', T.paper);
+            r.setProperty('--surface', T.surface);
+            r.setProperty('--speck', T.speck);
+            r.setProperty('--ink', T.ink.DEFAULT);
+            r.setProperty('--ink-muted', T.ink.muted);
+            r.setProperty('--accent', T.accent.DEFAULT);
+            r.setProperty('--accent-deep', T.accent.deep);
+            r.setProperty('--accent-soft', T.accent.soft);
+            r.setProperty('--accent-line', T.accent.line);
+            r.setProperty('--highlight', T.highlight);
+        })();
+        /* 每一營有自己的主色：切換營隊時整頁跟著換 */
+        const CAMP_THEME = {
+            seo:    { accent: '#3D8BCD', deep: '#2A6BA5', soft: '#E7F1FB', line: '#B9D8F2', highlight: '#CFE5F8' },
+            social: { accent: '#8A62C8', deep: '#66409E', soft: '#F1EBFA', line: '#D8C8F0', highlight: '#E3D5F6' }
+        };
+        function applyCampTheme(key) {
+            const t = CAMP_THEME[key]; if (!t) return;
+            const r = document.documentElement.style;
+            r.setProperty('--accent', t.accent); r.setProperty('--accent-deep', t.deep);
+            r.setProperty('--accent-soft', t.soft); r.setProperty('--accent-line', t.line);
+            r.setProperty('--highlight', t.highlight);
+        }
+    </script>
+
+    <style>
+        :root {
+            --font-body: "Microsoft JhengHei", "微軟正黑體", -apple-system, BlinkMacSystemFont,
+                         "PingFang TC", "PingFang SC", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+            --font-fun: var(--font-body);
+        }
+        body {
+            font-family: var(--font-body);
+            background-color: var(--paper);
+            color: var(--ink);
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+        .fun { font-family: var(--font-fun); font-weight: 700; letter-spacing: 0; }
+        .tnum { font-variant-numeric: tabular-nums; }
+        :root { --line: rgba(30,47,69,.12); }
+        /* 一般卡片：白底、細線、很淡的陰影 */
+        .sticker { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px rgba(30,47,69,.04), 0 6px 18px rgba(30,47,69,.05); }
+        .sticker-sm { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        /* 重點：還沒做的事、主要按鈕，才用手作貼紙感的粗框 */
+        .hero { border: 2px solid var(--ink) !important; box-shadow: 4px 4px 0 var(--ink) !important; }
+        .done { box-shadow: none !important; }
+        .pressable { border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease; }
+        .pressable:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+        .pressable:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+        .pressable:disabled { opacity: .5; transform: none; box-shadow: 2px 2px 0 var(--ink); cursor: not-allowed; }
+        .marker { background-image: linear-gradient(transparent 58%, var(--highlight) 58%, var(--highlight) 92%, transparent 92%); padding: 0 .15em; }
+        .meter { height: 10px; background: var(--accent-soft); border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; padding: 0; }
+        .meter > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .7s cubic-bezier(.34,1.4,.5,1); }
+        #loading-overlay { position: fixed; inset: 0; background: var(--paper); display: flex; align-items: center; justify-content: center; z-index: 9999; font-family: var(--font-body); font-size: 20px; color: var(--ink); }
+        .confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+        .confetti-piece { position: absolute; top: -24px; animation-name: confetti-fall; animation-timing-function: linear; animation-fill-mode: forwards; }
+        @keyframes confetti-fall { 0% { transform: translateY(-12vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(108vh) rotate(760deg); opacity: .95; } }
+        .pop-in { animation: pop-in .25s ease-out both; }
+        @keyframes pop-in { 0% { opacity: 0; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
+        input:focus, textarea:focus { outline: none; border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--accent-soft) !important; }
+        input, textarea, select { font-family: inherit; }
+        input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .7; }
+        textarea { resize: none; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+    <div id="loading-overlay">準備中…</div>
+    <div id="root"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDocs, setDoc, writeBatch, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDXoXTpc0o_lAjdVfHOETSXSbWADsGqnwo",
+            authDomain: "seo-camp-4609d.firebaseapp.com",
+            projectId: "seo-camp-4609d",
+            storageBucket: "seo-camp-4609d.firebasestorage.app",
+            messagingSenderId: "666725089437",
+            appId: "1:666725089437:web:e3249b36a39405e0165474",
+            measurementId: "G-3PJZ54G1FT"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        window.fb = {
+            auth: getAuth(app),
+            db: getFirestore(app),
+            provider,
+            collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDocs, setDoc, writeBatch, serverTimestamp, arrayUnion, arrayRemove,
+            signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged,
+            // 第二屆的資料存放區（第一屆是 seo-camp-portal-v1，兩邊互不影響）
+            appId: 'camp2-portal'
+        };
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+        const L = window.CampLogic;
+
+        /* ============================================================
+           ▼▼▼ 這一區是你之後要自己改的地方，改完存檔就生效 ▼▼▼
+           ============================================================ */
+
+        const PORTAL_TITLE = "SEO × 社群陪跑營";
+        const CAMP_PERIOD = "12/14 – 1/31";
+
+        // 【週次】due = 作業截止日；feedbackDue = 這週作業的同學回饋期限（都是台灣時間 23:59）
+        const WEEKS = [
+            { due: "2026-12-27", feedbackDue: "2027-01-03", peerReview: false },   // 第 1 次：只有教練回饋，同學不用互評；第 1、2 次同一天交
+            { due: "2026-12-27", feedbackDue: "2027-01-03" },
+            { due: "2027-01-03", feedbackDue: "2027-01-10" },
+            { due: "2027-01-10", feedbackDue: "2027-01-17" },
+            { due: "2027-01-17", feedbackDue: "2027-01-24" },
+            { due: "2027-01-24", feedbackDue: "2027-01-31" }
+        ];
+
+        // 【兩個營隊】tasks = 每週要交什麼；hints = 輸入框的提示文字
+        const CAMPS = {
+            seo: {
+                title: "SEO 陪跑營", short: "SEO", coach: "Candice", color: "#3D8BCD",
+                tasks: ["關鍵字規劃", "SEO 文章 #1", "SEO 文章 #2", "SEO 文章 #3", "SEO 文章 #4", "SEO 文章 #5"],
+                hints: ["貼上關鍵字規劃的連結（Google 試算表／文件請開啟檢視權限）",
+                        "貼上已上架的文章網址", "貼上已上架的文章網址", "貼上已上架的文章網址",
+                        "貼上已上架的文章網址", "貼上已上架的文章網址"]
+            },
+            social: {
+                title: "社群陪跑營", short: "社群", coach: "Irene", color: "#8A62C8",
+                tasks: ["社群定位與策略", "IG 圖文／短影音 #1", "IG 圖文／短影音 #2", "IG 圖文／短影音 #3", "IG 圖文／短影音 #4", "IG 圖文／短影音 #5"],
+                hints: ["貼上社群定位與策略的連結（Google 簡報／文件請開啟檢視權限）",
+                        "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址",
+                        "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址"]
+            }
+        };
+
+        // 【保證金規則】每個營隊各自計算
+        const DEPOSIT_TOTAL = 3000;
+        const PENALTY_WORK = 500;       // 沒交或遲交一次
+        const PENALTY_FEEDBACK = 100;   // 少回饋一位同學
+        const PEERS_PER_WEEK = 3;       // 每週要回饋幾位同學
+        const LATE_ASSIGN_MIN_HOURS = 72; // 遲交作品離回饋期限不到這麼多小時，加派的回饋就不扣分
+
+        const TAGLINE = "不用完美，先完成，一起加油！";
+
+        /* ============================================================
+           ▲▲▲ 以上是設定區，下面是程式本體，不用動 ▲▲▲
+           ============================================================ */
+
+        const peerOn = (w) => WEEKS[w].peerReview !== false;   // 這一週同學要不要互評
+        const CFG = {
+            weeks: WEEKS, deadlineTime: '23:59:59', peersPerWeek: PEERS_PER_WEEK,
+            lateAssignMinHours: LATE_ASSIGN_MIN_HOURS, depositTotal: DEPOSIT_TOTAL,
+            penaltyWork: PENALTY_WORK, penaltyFeedback: PENALTY_FEEDBACK
+        };
+        const CAMP_KEYS = Object.keys(CAMPS);
+        const ROLE_LABEL = { student: '學員', guest: '陪跑參與', coach: '教練' };
+        const SETUP_MODE = new URLSearchParams(location.search).has('setup');
+        const IN_APP_BROWSER = /Line\/|Instagram|FBAN|FBAV|FB_IAB|Threads|MicroMessenger/i.test(navigator.userAgent);
+
+        const dueOf = (i) => L.toDeadline(WEEKS[i].due);
+        const fbDueOf = (i) => L.toDeadline(WEEKS[i].feedbackDue);
+        const md = L.md;
+        const tsOf = (x) => L.tsOf(x);
+
+        const ICONS = {
+            home:    "M3 10.5 12 3.5l9 7M5.5 9.2V20h13V9.2",
+            upload:  "M12 15.5V4.6M7.8 8.8 12 4.6l4.2 4.2M4 20h16",
+            chat:    "M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.4A8 8 0 1 1 20 11.5z",
+            mail:    "M3.5 6.5h17v11h-17zM3.6 7l8.4 5.9L20.4 7",
+            award:   "M12 3.6a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zM8.9 12.6 7.2 20.4l4.8-2.4 4.8 2.4-1.7-7.8",
+            clock:   "M12 3.9a8.1 8.1 0 1 0 0 16.2 8.1 8.1 0 0 0 0-16.2zM12 7.6V12l3 1.8",
+            check:   "M5 12.4 9.6 17 19 7.2",
+            x:       "M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4",
+            square:  "M4.8 4.8h14.4v14.4H4.8z",
+            minus:   "M5.5 12h13",
+            arrow:   "M4 12h14.5M13 6.2 18.8 12 13 17.8",
+            star:    "m12 3.7 2.6 5.5 6 .9-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.4 10l6-.9z",
+            heart:   "M12 20s-7.3-4.5-7.3-9.4A4.3 4.3 0 0 1 12 7.7a4.3 4.3 0 0 1 7.3 2.9C19.3 15.5 12 20 12 20z",
+            coin:    "M12 3.9a8.1 8.1 0 1 0 0 16.2 8.1 8.1 0 0 0 0-16.2zM12 7v10M14.4 9.4c0-1-1.1-1.8-2.4-1.8s-2.4.8-2.4 1.8 1 1.5 2.4 1.9 2.4.9 2.4 1.9-1.1 1.8-2.4 1.8-2.4-.8-2.4-1.8",
+            chart:   "M6.5 20v-8M12 20V4.6M17.5 20v-5.6",
+            doc:     "M6.2 3.6h7.6l4 4v12.8H6.2zM13.8 3.6v4h4M8.8 12.4h6.4M8.8 15.8h6.4",
+            bag:     "M5.4 8h13.2l1 12H4.4zM9 8V6.4a3 3 0 0 1 6 0V8",
+            sprout:  "M12 20.2v-7.4M12.2 12.8c0-3-2.1-5.1-5.1-5.1 0 3 2.1 5.1 5.1 5.1zM11.8 12.8c0-3 2.1-5.1 5.1-5.1 0 3-2.1 5.1-5.1 5.1z",
+            flame:   "M12 20.2a5.2 5.2 0 0 0 5.2-5.2c0-4.2-5.2-8.3-5.2-11.4 0 0-1.6 3.1-3.7 5.2S6.8 14 6.8 15A5.2 5.2 0 0 0 12 20.2z",
+            pen:     "M4.2 19.8 5.4 15.6 16.2 4.8l3 3L8.4 18.6zM14.6 6.4l3 3",
+            book:    "M4.8 5.6a2 2 0 0 1 2-2H19v13.6H6.8a2 2 0 0 0-2 2zM4.8 19.2a2 2 0 0 0 2 1.2H19v-3.2",
+            trophy:  "M8 4.4h8v4.2a4 4 0 0 1-8 0zM8 6H5.4v1.4A2.6 2.6 0 0 0 8 10M16 6h2.6v1.4A2.6 2.6 0 0 1 16 10M10.2 14.8h3.6M9 20.2h6l-.6-5.4h-4.8z",
+            lock:    "M6.4 10.4h11.2v9.4H6.4zM8.9 10.4V7.9a3.1 3.1 0 0 1 6.2 0v2.5",
+            alert:   "M12 3.8 2.9 19.6h18.2zM12 9.8v4.1M12 16.8v.1",
+            sparkle: "m11 3.8 1.5 4.2 4.2 1.5-4.2 1.5L11 15.2 9.5 11 5.3 9.5 9.5 8zM18 14.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z",
+            inbox:   "M3.6 13.2h4.2l1.2 2.6h6l1.2-2.6h4.2M4.7 13.2 7 4.8h10l2.3 8.4v6.4h-14.6z",
+            shield:  "M12 3.5 5 6.3v5.2c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.3z",
+            users:   "M9 11.2a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8zM3.4 19.6c.4-3.2 2.8-5.4 5.6-5.4s5.2 2.2 5.6 5.4M16 11a2.8 2.8 0 1 0 0-5.6M17.4 14.4c1.8.6 3 2.4 3.2 5.2"
+        };
+
+        const Ico = ({ name, size = 18, className = "", fill = false, stroke = 1.8 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24"
+                fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={stroke}
+                strokeLinecap="round" strokeLinejoin="round"
+                className={`inline-block shrink-0 ${className}`} aria-hidden="true"
+                style={{ verticalAlign: '-0.16em' }}>
+                <path d={ICONS[name]} />
+            </svg>
+        );
+
+        const openLink = (url) => { if (url) window.open(url, '_blank', 'noopener'); };
+        const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return '連結'; } };
+        const greeting = () => {
+            const h = new Date().getHours();
+            if (h < 5) return "還沒睡啊";
+            if (h < 11) return "早安";
+            if (h < 14) return "午安";
+            if (h < 18) return "下午好";
+            return "晚安";
+        };
+        const colorOf = (key) => POP[L.hashStr(key || '?') % POP.length];
+        const fmtDate = (createdAt) => {
+            if (!createdAt || !createdAt.toDate) return "剛剛";
+            const d = createdAt.toDate();
+            return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        };
+
+        const col = (...segs) => window.fb.collection(window.fb.db, 'artifacts', window.fb.appId, ...segs);
+        const docRef = (...segs) => window.fb.doc(window.fb.db, 'artifacts', window.fb.appId, ...segs);
+
+        /* --- 小元件 --------------------------------------------------- */
+
+        const Avatar = ({ name, id, size = 40, ring }) => (
+            <div className="shrink-0 flex items-center justify-center fun text-white"
+                style={{
+                    width: size, height: size, fontSize: size * 0.42,
+                    background: colorOf(id || name), border: `2px solid var(--surface)`, borderRadius: '50%',
+                    boxShadow: ring ? '0 0 0 3px var(--highlight)' : 'none'
+                }}>
+                {(name || '?').trim()[0]}
+            </div>
+        );
+
+        const Meter = ({ value, max, color }) => (
+            <div className="meter" role="progressbar" aria-valuenow={value} aria-valuemin="0" aria-valuemax={max}>
+                <i style={{ width: `${max > 0 ? Math.min(100, (value / max) * 100) : 0}%`, background: color || 'var(--accent)' }}></i>
+            </div>
+        );
+
+        const Title = ({ icon, children, sub }) => (
+            <div className="mb-8">
+                <h2 className="text-[28px] md:text-[28px] font-bold leading-snug flex items-center gap-3">
+                    <Ico name={icon} size={27} className="text-accent" /><span className="marker">{children}</span>
+                </h2>
+                {sub && <p className="text-[16px] text-ink-soft mt-3 leading-relaxed">{sub}</p>}
+            </div>
+        );
+
+        const CampChip = ({ camp, small }) => (
+            <span className={`inline-flex items-center gap-1.5 sticker-sm ${small ? 'px-2 py-0 text-[12px]' : 'px-3 py-0.5 text-[14px]'} font-bold`}
+                style={{ boxShadow: 'none', background: CAMPS[camp].color, color: '#fff' }}>
+                {CAMPS[camp].short}
+            </span>
+        );
+
+        const CoachTag = () => (
+            <span className="inline-flex items-center gap-1 text-[12px] px-2 py-0 rounded-full font-bold"
+                style={{ background: 'var(--ink)', color: '#fff' }}>
+                <Ico name="shield" size={12} />教練回饋
+            </span>
+        );
+
+        // 可以換行的回饋框：Enter 換行，Ctrl / ⌘ + Enter 或按按鈕送出
+        function CommentBox({ placeholder, onSubmit }) {
+            const [text, setText] = useState('');
+            const [busy, setBusy] = useState(false);
+            const ref = useRef(null);
+            useEffect(() => {
+                const el = ref.current;
+                if (!el) return;
+                el.style.height = 'auto';
+                el.style.height = Math.min(el.scrollHeight, 420) + 'px';
+            }, [text]);
+            const send = async () => {
+                const t = text.replace(/\s+$/, '').replace(/^\s*\n/, '');
+                if (!t.trim() || busy) return;
+                setBusy(true);
+                try { await onSubmit(t); setText(''); }
+                finally { setBusy(false); }
+            };
+            return (
+                <div className="mt-5">
+                    <textarea ref={ref} value={text} rows={3}
+                        onChange={e => setText(e.target.value)}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+                        }}
+                        className="w-full sticker-sm px-4 py-3 text-[16px] leading-relaxed outline-none bg-surface block"
+                        placeholder={placeholder} />
+                    <div className="flex items-center justify-between gap-3 mt-2.5">
+                        <span className="text-[12px] text-ink-muted hidden md:inline">Enter 換行・Ctrl／⌘ + Enter 送出</span>
+                        <span className="md:hidden"></span>
+                        <button onClick={send} disabled={busy || !text.trim()}
+                            className="sticker-sm pressable px-5 py-1.5 text-[16px] bg-accent text-white shrink-0">
+                            {busy ? '送出中…' : '送出'}
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        const STATE = {
+            ok:      { icon: 'check',  color: 'text-ok',        label: '已完成' },
+            late:    { icon: 'alert',  color: 'text-warn',      label: '遲交' },
+            miss:    { icon: 'x',      color: 'text-bad',       label: '未完成' },
+            pending: { icon: 'square', color: 'text-ink-faint', label: '未到期' },
+            na:      { icon: 'minus',  color: 'text-ink-faint', label: '免評' }
+        };
+
+        // 貼連結的輸入框：自己管文字，不會因為畫面更新而被清掉
+        /* 文章縮圖：用 WordPress 的免費截圖服務（mShots）。
+           第一次截圖要幾秒，所以載入後會再重抓一次；IG、要登入的頁面截不到，改顯示網站圖示 */
+        const NO_SHOT = /(instagram\.com|facebook\.com|threads\.net|tiktok\.com|docs\.google\.com|drive\.google\.com|notion\.)/i;
+        function Thumb({ url }) {
+            const host = hostOf(url);
+            const canShot = /^https?:\/\//i.test(url || '') && !NO_SHOT.test(url);
+            const [v, setV] = useState(0);
+            const [failed, setFailed] = useState(!canShot);
+            useEffect(() => {
+                if (!canShot || v > 1) return;
+                const t = setTimeout(() => setV(v + 1), v === 0 ? 8000 : 15000);
+                return () => clearTimeout(t);
+            }, [canShot, v]);
+            const src = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(url)}?w=640&h=400${v ? '&v=' + v : ''}`;
+            return (
+                <div className="relative w-full overflow-hidden" style={{ aspectRatio: '16 / 10', background: 'var(--accent-soft)' }}>
+                    {!failed && <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover object-top" />}
+                    {failed && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-accent-deep">
+                            <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" className="w-10 h-10 rounded-lg bg-white p-1" />
+                            <span className="text-[14px] font-bold">{host}</span>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function LinkInput({ placeholder, onSubmit }) {
+            const [url, setUrl] = useState('');
+            const send = async () => { if (await onSubmit(url)) setUrl(''); };
+            return (
+                <div className="flex gap-3 mt-4">
+                    <input value={url} onChange={e => setUrl(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send(); }}
+                        className="flex-1 min-w-0 sticker-sm px-4 py-2.5 text-[16px] outline-none" placeholder={placeholder} />
+                    <button onClick={send} className="sticker-sm pressable px-5 text-[16px] bg-accent text-white shrink-0">交！</button>
+                </div>
+            );
+        }
+
+        function AnnounceEditor({ initial, showToast }) {
+            const [text, setText] = useState(initial);
+            const [saving, setSaving] = useState(false);
+            const save = async () => {
+                setSaving(true);
+                try { await window.fb.setDoc(docRef('meta', 'announcement'), { text }); showToast('公告已更新'); }
+                catch (e) { alert('存檔失敗：' + e.message); }
+                finally { setSaving(false); }
+            };
+            return (
+                <div className="sticker p-5 md:p-6">
+                    <p className="text-[16px] text-ink-soft mb-3">會顯示在所有人「本週任務」頁的問候語下面（兩營共用）。留空就顯示預設標語。</p>
+                    <textarea value={text} onChange={e => setText(e.target.value)} rows={4}
+                        className="w-full sticker-sm px-4 py-3 text-[16px] leading-relaxed outline-none bg-surface" style={{ resize: 'vertical' }} />
+                    <div className="flex justify-end mt-3">
+                        <button onClick={save} disabled={saving} className="sticker-sm pressable px-6 py-2 text-[16px] bg-accent text-white">{saving ? '儲存中…' : '儲存公告'}</button>
+                    </div>
+                </div>
+            );
+        }
+
+        /* --- 登入畫面 --------------------------------------------------- */
+
+        function LoginScreen({ onLogin, error }) {
+            return (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <div className="w-full max-w-sm pop-in">
+                        <div className="text-center mb-7">
+                            <div className="flex justify-center mb-3"><Ico name="bag" size={54} stroke={1.5} className="text-accent" /></div>
+                            <div className="fun text-[14px] tracking-[.2em] text-ink-soft">{CAMP_PERIOD}</div>
+                            <h1 className="text-[28px] font-bold leading-snug mt-2"><span className="marker">{PORTAL_TITLE}</span></h1>
+                            <div className="text-[16px] text-ink-soft mt-1">作業繳交區</div>
+                        </div>
+                        <div className="sticker p-7">
+                            {IN_APP_BROWSER && (
+                                <div className="sticker-sm p-4 mb-5 text-[14px] leading-relaxed" style={{ boxShadow: 'none', background: '#FFF6E0' }}>
+                                    <b>看起來你是從 LINE / IG / FB 裡打開的</b><br />
+                                    Google 不允許在這裡登入。請點右上角「⋯」，選「用瀏覽器開啟」（Safari / Chrome）再登入。
+                                </div>
+                            )}
+                            <p className="text-[16px] text-ink-soft mb-5 leading-relaxed">請用<b>報名時填寫的 Gmail</b> 登入，系統會自動帶你到你報名的營隊。</p>
+                            <button onClick={onLogin}
+                                className="sticker-sm pressable w-full py-3.5 text-[18px] bg-accent text-white flex items-center justify-center gap-2">
+                                <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" style={{ background: '#fff', borderRadius: 4, padding: 2 }}>
+                                    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/>
+                                    <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/>
+                                    <path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.8-6.1z"/>
+                                    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/>
+                                </svg>
+                                用 Google 帳號登入
+                            </button>
+                            {error && <p className="text-[14px] text-bad mt-4 leading-relaxed">{error}</p>}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function NotMemberScreen({ email, onLogout }) {
+            return (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <div className="w-full max-w-sm pop-in sticker p-7 text-center">
+                        <div className="flex justify-center"><Ico name="alert" size={42} stroke={1.6} className="text-warn" /></div>
+                        <h1 className="text-[21px] font-bold mt-3">這個帳號不在學員名單裡</h1>
+                        <p className="text-[16px] text-ink-soft mt-3 leading-relaxed">
+                            你目前登入的是<br /><b className="text-ink break-all">{email}</b><br />
+                            請改用<b>報名時填寫的 Gmail</b> 登入。<br />如果確定沒錯，請私訊 Candice 或 Irene。
+                        </p>
+                        <button onClick={onLogout} className="sticker-sm pressable w-full mt-6 py-3 text-[16px] bg-accent text-white">換一個帳號登入</button>
+                    </div>
+                </div>
+            );
+        }
+
+        /* --- 管理：學員名單 --------------------------------------------------- */
+
+        const parseRoster = (text) => {
+            const rows = [], errors = [];
+            const seen = new Set();
+            text.split('\n').forEach((raw, i) => {
+                const line = raw.trim();
+                if (!line || line.startsWith('#')) return;
+                const cols = line.split(/[,，\t]/).map(s => s.trim());
+                const email = (cols[0] || '').toLowerCase();
+                const name = cols[1] || '';
+                const spec = (cols[2] || '').toLowerCase();
+                const flags = (cols[3] || '').toLowerCase();
+                if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errors.push(`第 ${i + 1} 行：email 格式不對「${cols[0] || ''}」`); return; }
+                if (!name) { errors.push(`第 ${i + 1} 行：少了姓名`); return; }
+                if (seen.has(email)) { errors.push(`第 ${i + 1} 行：${email} 重複了`); return; }
+                const roles = {};
+                const campAlias = { seo: 'seo', social: 'social', '社群': 'social', ig: 'social' };
+                const roleAlias = { student: 'student', '學員': 'student', guest: 'guest', '陪跑': 'guest', '陪跑參與': 'guest', coach: 'coach', '教練': 'coach' };
+                let bad = false;
+                spec.split(/[\s+、/]+/).filter(Boolean).forEach(tok => {
+                    if (tok === 'both' || tok === '兩營' || tok === '雙營') { roles.seo = 'student'; roles.social = 'student'; return; }
+                    const [c, r] = tok.split(/[:：=]/);
+                    const ck = campAlias[c], rk = r ? roleAlias[r] : 'student';
+                    if (!ck || !rk) { bad = true; return; }
+                    roles[ck] = rk;
+                });
+                if (bad || Object.keys(roles).length === 0) { errors.push(`第 ${i + 1} 行：看不懂營隊「${cols[2] || ''}」（可以寫 seo / social / both，或 seo:coach social:guest）`); return; }
+                seen.add(email);
+                rows.push({ email, name, roles, admin: /admin|管理/.test(flags) });
+            });
+            return { rows, errors };
+        };
+
+        const serializeMember = (m) => {
+            const r = m.roles || {};
+            let spec;
+            if (r.seo === 'student' && r.social === 'student') spec = 'both';
+            else spec = CAMP_KEYS.filter(k => r[k]).map(k => r[k] === 'student' ? k : `${k}:${r[k]}`).join(' ');
+            return [m.email, m.name, spec].concat(m.admin ? ['admin'] : []).join(', ');
+        };
+
+        function RosterEditor({ myEmail, showToast, setup }) {
+            const [existing, setExisting] = useState(null);
+            const [text, setText] = useState('');
+            const [saving, setSaving] = useState(false);
+            const [loadErr, setLoadErr] = useState('');
+
+            const load = async () => {
+                try {
+                    const snap = await window.fb.getDocs(col('members'));
+                    const list = snap.docs.map(d => ({ email: d.id, ...d.data() }));
+                    list.sort((a, b) => (a.admin === b.admin ? 0 : a.admin ? -1 : 1) || a.name.localeCompare(b.name, 'zh-Hant'));
+                    setExisting(list);
+                    setText(list.length ? list.map(serializeMember).join('\n')
+                        : `# 一行一個人：email, 姓名, 營隊, （管理員才加 admin）\n# 營隊可以寫 seo / social / both；Candice、Irene 這樣寫：\n${myEmail}, Candice, seo:coach social:guest, admin\n# irene@gmail.com, Irene, seo:guest social:coach, admin\n# student1@gmail.com, 小明, seo\n# student2@gmail.com, 小華, both`);
+                } catch (e) {
+                    setLoadErr('讀不到名單：' + e.message);
+                }
+            };
+            useEffect(() => { load(); }, []);
+
+            const parsed = useMemo(() => parseRoster(text), [text]);
+            const removed = existing ? existing.filter(m => !parsed.rows.some(r => r.email === m.email)) : [];
+            const meAdmin = parsed.rows.some(r => r.email === myEmail && r.admin);
+            const counts = CAMP_KEYS.map(k => ({ k, n: parsed.rows.filter(r => r.roles[k] === 'student').length }));
+
+            const save = async () => {
+                if (parsed.errors.length) return;
+                if (!meAdmin && !confirm('名單裡你自己不是管理員（沒有 admin），存檔後你就不能再改名單了。確定嗎？')) return;
+                if (removed.length && !confirm(`會從名單移除：${removed.map(m => m.name).join('、')}\n他們之前交的作業不會刪掉，但不能再登入。確定嗎？`)) return;
+                setSaving(true);
+                try {
+                    const fb = window.fb;
+                    const batch = fb.writeBatch(fb.db);
+                    const idOf = {};
+                    parsed.rows.forEach(r => {
+                        const old = existing.find(m => m.email === r.email);
+                        idOf[r.email] = (old && old.id) || Math.random().toString(36).slice(2, 10);
+                        batch.set(docRef('members', r.email), { id: idOf[r.email], name: r.name, roles: r.roles, admin: !!r.admin });
+                    });
+                    removed.forEach(m => batch.delete(docRef('members', m.email)));
+                    CAMP_KEYS.forEach(k => {
+                        batch.set(docRef('camps', k), {
+                            members: parsed.rows.filter(r => r.roles[k]).map(r => ({ id: idOf[r.email], name: r.name, role: r.roles[k] }))
+                        });
+                    });
+                    await batch.commit();
+                    showToast('名單已更新');
+                    await load();
+                } catch (e) {
+                    alert('存檔失敗：' + e.message);
+                } finally { setSaving(false); }
+            };
+
+            if (loadErr) return <div className="sticker p-6 text-bad">{loadErr}</div>;
+            if (!existing) return <div className="sticker p-6 text-ink-soft">讀取名單中…</div>;
+
+            return (
+                <div className="space-y-5">
+                    {setup && (
+                        <div className="sticker p-5" style={{ background: '#FFF6E0' }}>
+                            <b>初始設定模式</b>
+                            <p className="text-[16px] mt-1 leading-relaxed">存好名單之後，記得到 Firebase Console 把資料庫規則換成 <code>firestore-rules.txt</code> 的正式版，然後用一般網址（不加 ?setup）重新登入。</p>
+                        </div>
+                    )}
+                    <div className="sticker p-5 md:p-6">
+                        <div className="text-[16px] text-ink-soft leading-relaxed mb-3">
+                            一行一個人：<code className="text-ink">email, 姓名, 營隊</code>，管理員在最後加 <code className="text-ink">admin</code>。<br />
+                            營隊寫 <code className="text-ink">seo</code>、<code className="text-ink">social</code> 或 <code className="text-ink">both</code>。
+                            教練寫 <code className="text-ink">seo:coach social:guest</code>（coach＝本營教練，guest＝參加別營、由該營教練回饋）。
+                        </div>
+                        <textarea value={text} onChange={e => setText(e.target.value)} rows={16}
+                            className="w-full sticker-sm px-4 py-3 text-[14px] leading-relaxed outline-none bg-surface font-mono"
+                            style={{ resize: 'vertical' }} spellCheck={false} />
+                        {parsed.errors.length > 0 && (
+                            <div className="mt-3 space-y-1">{parsed.errors.map((e, i) => <p key={i} className="text-[14px] text-bad">{e}</p>)}</div>
+                        )}
+                        <div className="flex items-center justify-between gap-3 flex-wrap mt-4">
+                            <div className="text-[14px] text-ink-soft">
+                                共 {parsed.rows.length} 人・{counts.map(c => `${CAMPS[c.k].short} 學員 ${c.n} 位`).join('・')}
+                                {removed.length > 0 && <span className="text-bad">・將移除 {removed.length} 人</span>}
+                            </div>
+                            <button onClick={save} disabled={saving || parsed.errors.length > 0}
+                                className="sticker-sm pressable px-6 py-2 text-[16px] bg-accent text-white">{saving ? '儲存中…' : '儲存名單'}</button>
+                        </div>
+                    </div>
+                    <div className="sticker p-4 overflow-x-auto">
+                        <table className="w-full min-w-[480px] text-[14px]">
+                            <thead><tr className="text-ink-soft text-left"><th className="py-1.5 pr-3">姓名</th><th className="pr-3">Email</th>{CAMP_KEYS.map(k => <th key={k} className="pr-3">{CAMPS[k].short}</th>)}<th>管理員</th></tr></thead>
+                            <tbody>
+                                {parsed.rows.map(r => (
+                                    <tr key={r.email} style={{ borderTop: '1.5px dashed rgba(0,0,0,.12)' }}>
+                                        <td className="py-1.5 pr-3">{r.name}</td>
+                                        <td className="pr-3 text-ink-soft break-all">{r.email}</td>
+                                        {CAMP_KEYS.map(k => <td key={k} className="pr-3">{r.roles[k] ? ROLE_LABEL[r.roles[k]] : '—'}</td>)}
+                                        <td>{r.admin ? '✓' : ''}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        }
+
+        /* --- 主程式 --------------------------------------------------- */
+
+        const emptyCamp = () => ({ assignments: [], comments: [], roster: [], loaded: false });
+
+        function App() {
+            const [authUser, setAuthUser] = useState(undefined);   // undefined = 還在確認
+            const [member, setMember] = useState(undefined);       // null = 不在名單
+            const [loginError, setLoginError] = useState('');
+            const [data, setData] = useState(() => Object.fromEntries(CAMP_KEYS.map(k => [k, emptyCamp()])));
+            const [announcement, setAnnouncement] = useState('');
+            const [camp, setCamp] = useState(() => { try { return localStorage.getItem('camp2_camp'); } catch (e) { return null; } });
+            const [view, setView] = useState('upload');
+            const [statusTab, setStatusTab] = useState('badges');
+            const [adminTab, setAdminTab] = useState('overview');
+            const [peerWeek, setPeerWeek] = useState(null);
+            const [openWork, setOpenWork] = useState(null);   // 回饋牆：正在看哪一份作品的回饋
+            useEffect(() => {
+                if (!openWork) return;
+                const onKey = (e) => { if (e.key === 'Escape') setOpenWork(null); };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, [openWork]);
+            const [toast, setToast] = useState(null);
+            const [confetti, setConfetti] = useState([]);
+            const [now, setNow] = useState(Date.now());
+
+            useEffect(() => {
+                const t = setInterval(() => setNow(Date.now()), 30000);
+                return () => clearInterval(t);
+            }, []);
+
+            const celebrate = () => {
+                const pieces = Array.from({ length: 46 }, (_, i) => ({
+                    id: Date.now() + '-' + i, left: Math.random() * 100, delay: Math.random() * 0.4,
+                    dur: 1.7 + Math.random() * 1.2, color: POP[i % POP.length],
+                    w: 7 + Math.random() * 7, h: 9 + Math.random() * 9, round: Math.random() > 0.6
+                }));
+                setConfetti(pieces);
+                setTimeout(() => setConfetti([]), 3400);
+            };
+            const showToast = (msg, party) => {
+                setToast(msg);
+                if (party) celebrate();
+                setTimeout(() => setToast(null), 2800);
+            };
+
+            /* --- 登入 --------------------------------------------- */
+            useEffect(() => {
+                let unsubMember = null;
+                const check = setInterval(() => {
+                    if (!window.fb) return;
+                    clearInterval(check);
+                    const fb = window.fb;
+                    fb.onAuthStateChanged(fb.auth, (u) => {
+                        if (unsubMember) { unsubMember(); unsubMember = null; }
+                        if (!u || !u.email) { setAuthUser(null); setMember(undefined); return; }
+                        setAuthUser(u);
+                        setMember(undefined);
+                        unsubMember = fb.onSnapshot(docRef('members', u.email.toLowerCase()),
+                            d => setMember(d.exists() ? { email: d.id, ...d.data() } : null),
+                            () => setMember(null));
+                    });
+                }, 200);
+                return () => clearInterval(check);
+            }, []);
+
+            const doLogin = async () => {
+                setLoginError('');
+                const fb = window.fb;
+                try {
+                    await fb.signInWithPopup(fb.auth, fb.provider);
+                } catch (e) {
+                    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+                        try { await fb.signInWithRedirect(fb.auth, fb.provider); } catch (e2) { setLoginError('登入失敗：' + e2.message); }
+                    } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+                        setLoginError('登入失敗：' + (e.code === 'auth/unauthorized-domain' ? '這個網址還沒在 Firebase 設定成可登入的網域' : e.message));
+                    }
+                }
+            };
+            const doLogout = async () => {
+                try { localStorage.removeItem('camp2_camp'); } catch (e) {}
+                await window.fb.signOut(window.fb.auth);
+            };
+
+            const isAdmin = !!(member && member.admin);
+            const myCamps = member ? CAMP_KEYS.filter(k => (member.roles || {})[k] || isAdmin) : [];
+            const activeCamp = myCamps.includes(camp) ? camp : myCamps[0];
+            const roleIn = (k) => (member && member.roles && member.roles[k]) || (isAdmin ? 'coach' : null);
+            const myId = member ? member.id : null;
+            useEffect(() => { applyCampTheme(activeCamp || 'seo'); }, [activeCamp]);
+
+            /* --- 資料 --------------------------------------------- */
+            const campsKey = myCamps.join(',');
+            useEffect(() => {
+                if (!member || !campsKey) return;
+                const fb = window.fb;
+                const unsubs = [];
+                const patch = (k, p) => setData(prev => ({ ...prev, [k]: { ...prev[k], ...p } }));
+                campsKey.split(',').forEach(k => {
+                    unsubs.push(fb.onSnapshot(col('camps', k, 'assignments'),
+                        s => patch(k, { assignments: s.docs.map(d => ({ id: d.id, ...d.data() })), loaded: true }),
+                        e => console.warn(k, 'assignments', e)));
+                    unsubs.push(fb.onSnapshot(col('camps', k, 'comments'), s => {
+                        const list = s.docs.map(d => ({ id: d.id, ...d.data() }));
+                        list.sort((a, b) => tsOf(a) - tsOf(b));
+                        patch(k, { comments: list });
+                    }, e => console.warn(k, 'comments', e)));
+                    unsubs.push(fb.onSnapshot(docRef('camps', k),
+                        d => patch(k, { roster: (d.exists() && d.data().members) || [] }),
+                        e => console.warn(k, 'roster', e)));
+                });
+                unsubs.push(fb.onSnapshot(docRef('meta', 'announcement'),
+                    d => setAnnouncement(d.exists() ? (d.data().text || '') : ''), () => {}));
+                return () => unsubs.forEach(u => u());
+            }, [member && member.id, campsKey]);
+
+            useEffect(() => {
+                const done = authUser === null || (authUser && member !== undefined) || (SETUP_MODE && authUser);
+                if (done) {
+                    const ov = document.getElementById('loading-overlay');
+                    if (ov) ov.style.display = 'none';
+                }
+            }, [authUser, member]);
+
+            /* --- 計算 --------------------------------------------- */
+            // 分配結果只跟作業資料有關，跟「現在幾點」無關，所以不會因為時間經過而改變
+            const allocs = useMemo(() => Object.fromEntries(CAMP_KEYS.map(k => [k,
+                WEEKS.map((_, i) => L.allocate(k, i, L.weekSubs(data[k].assignments, i), CFG))
+            ])), [data]);
+
+            const activeWeek = useMemo(() => {
+                const i = WEEKS.findIndex((_, j) => dueOf(j) > now);
+                return i === -1 ? WEEKS.length - 1 : i;
+            }, [now]);
+            // 同一天截止的週次（例如第 1、2 次都在 12/27）一起算「這一次」
+            const activeWeeks = WEEKS.map((_, j) => j).filter(j => WEEKS[j].due === WEEKS[activeWeek].due);
+            const feedbackWeeks = WEEKS.map((_, j) => j).filter(j => peerOn(j) && dueOf(j) <= now && fbDueOf(j) > now);
+            const activeFeedbackWeek = feedbackWeeks.length ? feedbackWeeks[0] : null;
+            const weekLabel = (arr) => `第 ${arr.map(i => i + 1).join('、')} 週`;
+
+            const subOf = (k, mid, w) => L.weekSubs(data[k].assignments, w).find(a => a.mid === mid) || null;
+            const statsOf = (k, mid, w) => L.peerStats(allocs[k][w], data[k].comments, mid, now);
+            const depositOf = (k, mid) => L.depositStatus(k, mid, data[k], allocs[k], CFG, now);
+            const nameOf = (k, mid) => {
+                const r = data[k].roster.find(m => m.id === mid);
+                if (r) return r.name;
+                const a = data[k].assignments.find(x => x.mid === mid);
+                return a ? a.name : '同學';
+            };
+            const peerCount = (k, a) => data[k].comments.filter(c => c.assignmentId === a.id && c.mid !== a.mid && !c.isCoach).length;
+            const coachDone = (k, a) => data[k].comments.some(c => c.assignmentId === a.id && c.isCoach && c.mid !== a.mid);
+
+            const getBadges = (k, mid) => {
+                const d = depositOf(k, mid);
+                const mine = data[k].assignments.filter(a => a.mid === mid);
+                const onTime = d.rows.filter(r => r.work === 'ok').length;
+                const fullFbWeeks = d.rows.filter(r => r.fb === 'ok').length;
+                const myIds = mine.map(a => a.id);
+                const myComments = data[k].comments.filter(c => c.mid === mid && !myIds.includes(c.assignmentId));
+                const likes = data[k].comments.filter(c => c.mid === mid).reduce((n, c) => n + (c.likedBy || []).length, 0);
+                let run = 0, best = 0;
+                d.rows.forEach(r => {
+                    if (r.work === 'ok' || r.work === 'late') { run++; best = Math.max(best, run); }
+                    else if (r.work === 'miss') run = 0;
+                });
+                const submittedWeeks = d.rows.filter(r => r.work === 'ok' || r.work === 'late').length;
+                const half = Math.ceil(WEEKS.length / 2);
+                const perfect = d.rows.every(r => r.work === 'ok') && d.rows.every(r => r.fb === 'ok' || r.fb === 'na');
+                return [
+                    { icon: 'sprout', name: '開張大吉', desc: '交出第一份作業', got: submittedWeeks >= 1, now: submittedWeeks, goal: 1 },
+                    { icon: 'clock', name: '準時寶寶', desc: '準時繳交 3 次', got: onTime >= 3, now: onTime, goal: 3 },
+                    { icon: 'chat', name: '全勤回饋', desc: '有一週回饋全部完成', got: fullFbWeeks >= 1, now: fullFbWeeks, goal: 1 },
+                    { icon: 'flame', name: '三連發', desc: '連續 3 週都有交', got: best >= 3, now: best, goal: 3 },
+                    { icon: 'pen', name: '回饋達人', desc: '累積寫出 10 則回饋', got: myComments.length >= 10, now: myComments.length, goal: 10 },
+                    { icon: 'heart', name: '人氣回饋', desc: '你的回饋被按讚 5 次', got: likes >= 5, now: likes, goal: 5 },
+                    { icon: 'book', name: '半程達陣', desc: `完成 ${half} 週作業`, got: submittedWeeks >= half, now: submittedWeeks, goal: half },
+                    { icon: 'trophy', name: '完美結業', desc: `${WEEKS.length} 週準時全交、回饋全完成`, got: perfect, now: onTime, goal: WEEKS.length }
+                ];
+            };
+
+            const countdown = (target) => {
+                const ms = target - now;
+                if (ms <= 0) return null;
+                return { d: Math.floor(ms / 86400000), h: Math.floor((ms % 86400000) / 3600000), m: Math.floor((ms % 3600000) / 60000) };
+            };
+
+            /* --- 動作 --------------------------------------------- */
+            const submitAssignment = async (k, week, url) => {
+                url = (url || '').trim();
+                if (!url) return false;
+                if (!/^https?:\/\//i.test(url)) { showToast('請貼上完整網址（https:// 開頭）'); return false; }
+                const fb = window.fb;
+                try {
+                    await fb.addDoc(col('camps', k, 'assignments'), {
+                        week, url, mid: myId, name: member.name, role: roleIn(k),
+                        uid: authUser.uid, createdAt: fb.serverTimestamp()
+                    });
+                    showToast(`${CAMPS[k].short}・第 ${week + 1} 週交出去了！`, true);
+                    return true;
+                } catch (e) { showToast('送出失敗，請重新整理再試一次'); console.error(e); return false; }
+            };
+
+            const submitComment = async (k, a, text) => {
+                const fb = window.fb;
+                // 同一次回饋期間如果有兩週（例如第 1、2 週），兩週都回完才算全部完成
+                const group = feedbackWeeks.includes(a.week) ? feedbackWeeks : [a.week];
+                const parts = group.map(i => statsOf(k, myId, i));
+                const before = { remaining: parts.flatMap(x => x.remaining), required: parts.reduce((n, x) => n + x.required, 0), done: parts.reduce((n, x) => n + x.done, 0) };
+                try {
+                    await fb.addDoc(col('camps', k, 'comments'), {
+                        assignmentId: a.id, week: a.week, mid: myId, name: member.name, text,
+                        isCoach: isAdmin, uid: authUser.uid, likedBy: [], createdAt: fb.serverTimestamp()
+                    });
+                } catch (e) { showToast('送出失敗，請重新整理再試一次'); console.error(e); throw e; }
+                const wasDuty = before.remaining.some(x => x.id === a.id);
+                const finishing = wasDuty && before.required > 0 && before.done + 1 >= before.required;
+                showToast(finishing ? '這次的回饋全部完成了！' : '回饋送出了', finishing);
+            };
+
+            const toggleLike = async (k, c) => {
+                const fb = window.fb;
+                const likedBy = c.likedBy || [];
+                await fb.updateDoc(docRef('camps', k, 'comments', c.id), likedBy.includes(myId)
+                    ? { likedBy: fb.arrayRemove(myId) } : { likedBy: fb.arrayUnion(myId) });
+            };
+
+            const removeDoc = async (k, colName, id, ask, done) => {
+                if (!confirm(ask)) return;
+                try {
+                    await window.fb.deleteDoc(docRef('camps', k, colName, id));
+                    if (done) showToast(done);
+                } catch (e) { showToast('刪不掉：只能刪自己送出的內容'); }
+            };
+            const canDelete = (d) => !!authUser && (d.uid === authUser.uid || isAdmin);
+            // 截止後作業不能自己刪（會讓已經分配好的回饋整個重排），需要的話請教練刪
+            const canDeleteAssignment = (a) => isAdmin || (canDelete(a) && now <= dueOf(a.week));
+
+            const switchCamp = (k) => { setCamp(k); try { localStorage.setItem('camp2_camp', k); } catch (e) {} };
+
+            /* --- 畫面：登入前 --------------------------------------------- */
+            if (authUser === undefined) return null;
+            if (authUser === null) return <LoginScreen onLogin={doLogin} error={loginError} />;
+            if (SETUP_MODE) {
+                return (
+                    <div className="max-w-4xl mx-auto px-5 py-10">
+                        <Title icon="users" sub={`登入身分：${authUser.email}`}>學員名單（初始設定）</Title>
+                        <RosterEditor myEmail={authUser.email.toLowerCase()} showToast={showToast} setup />
+                        {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-10 z-50 pop-in sticker px-6 py-3 text-[16px] bg-accent text-white">{toast}</div>}
+                    </div>
+                );
+            }
+            if (member === undefined) return null;
+            if (member === null || myCamps.length === 0) return <NotMemberScreen email={authUser.email} onLogout={doLogout} />;
+
+            /* --- 共用 --------------------------------------------- */
+            const k = activeCamp;
+            const myRole = roleIn(k);
+            const isStudent = myRole === 'student';
+            const cd = data[k];
+
+            const NAV = [
+                { key: 'upload', icon: 'upload', label: '本週任務' },
+                { key: 'inbox', icon: 'mail', label: '我收到的回饋' },
+                { key: 'peer', icon: 'chat', label: '回饋牆' },
+                { key: 'status', icon: 'award', label: '成就' }
+            ].concat(isAdmin ? [{ key: 'admin', icon: 'shield', label: '管理' }] : []);
+
+            // 這一營還有沒做完的事（給頁籤的小紅點用）
+            const needsAttention = (c) => {
+                const r = roleIn(c);
+                if (r !== 'coach' && now <= dueOf(activeWeek) && activeWeeks.some(i => !subOf(c, myId, i))) return true;
+                if (r === 'student' && feedbackWeeks.some(fw => statsOf(c, myId, fw).remaining.length > 0)) return true;
+                return false;
+            };
+            const coachTodo = (c) => isAdmin ? data[c].assignments.filter(a => a.role !== 'coach' && a.mid !== myId && !coachDone(c, a)).length : 0;
+
+            // 營隊頁籤：放在各頁標題下面，只報一營的人不會看到
+            const CampTabs = () => myCamps.length < 2 ? null : (
+                <div className="flex flex-wrap gap-2.5 -mt-3 mb-7" role="tablist">
+                    {myCamps.map(c => (
+                        <button key={c} role="tab" aria-selected={c === k} onClick={() => switchCamp(c)}
+                            className="sticker-sm px-5 py-2 text-[16px] font-bold transition flex items-center gap-2"
+                            style={c === k ? { background: CAMPS[c].color, color: '#fff' } : { boxShadow: 'none', color: 'var(--ink-muted)' }}>
+                            {CAMPS[c].title}
+                            {roleIn(c) !== 'student' && <span className="text-[12px] font-normal opacity-80">{ROLE_LABEL[roleIn(c)]}</span>}
+                            {c !== k && needsAttention(c) && <i className="w-2.5 h-2.5 rounded-full inline-block bg-bad" title="還有事沒做完"></i>}
+                        </button>
+                    ))}
+                </div>
+            );
+
+            /* 一則回饋 */
+            const CommentItem = ({ c, a }) => {
+                const likedBy = c.likedBy || [];
+                const isLiked = likedBy.includes(myId);
+                return (
+                    <div className="rounded-xl p-4" style={{ background: c.isCoach ? 'var(--accent-soft)' : 'var(--paper)' }}>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-[14px] flex items-center gap-1.5 flex-wrap">
+                                <i className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ background: colorOf(c.mid) }}></i>
+                                {c.name}
+                                {c.mid === a.mid && <span className="text-ink-muted">· 作者補充</span>}
+                                {c.isCoach && c.mid !== a.mid && <CoachTag />}
+                            </span>
+                            <span className="text-[14px] text-ink-muted tnum shrink-0">{fmtDate(c.createdAt)}</span>
+                        </div>
+                        <p className="text-[16px] leading-relaxed mt-2 whitespace-pre-wrap break-words">{c.text}</p>
+                        <div className="flex items-center gap-4 mt-2">
+                            <button onClick={() => toggleLike(k, c)}
+                                className={`flex items-center gap-1.5 transition hover:scale-110 ${isLiked ? 'text-accent' : 'text-ink-faint'}`}>
+                                <Ico name="heart" size={17} fill={isLiked} />
+                                <span className="fun text-[14px] tnum">{likedBy.length || ''}</span>
+                            </button>
+                            {canDelete(c) && (
+                                <button onClick={() => removeDoc(k, 'comments', c.id, '確定要刪除這則回饋嗎？')}
+                                    className="text-[14px] text-ink-muted hover:text-bad">刪除</button>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            /* 一份作品卡片（互評頁） */
+            const WorkCard = ({ a, duty, tag }) => {
+                const isSelf = a.mid === myId;
+                const cs = cd.comments.filter(c => c.assignmentId === a.id)
+                    .sort((x, y) => (y.isCoach && y.mid !== a.mid) - (x.isCoach && x.mid !== a.mid) || tsOf(x) - tsOf(y));
+                const iCommented = cs.some(c => c.mid === myId);
+                const pc = peerCount(k, a);
+                const late = tsOf(a) > dueOf(a.week);
+                const needsMore = a.role === 'student' && peerOn(a.week) && now > dueOf(a.week) && pc < PEERS_PER_WEEK;
+                return (
+                    <div className={`sticker p-5 md:p-6 ${duty && !iCommented ? 'hero' : ''}`} style={isSelf ? { border: '2px solid var(--accent-line)' } : {}}>
+                        <div className="flex items-center gap-4 flex-wrap">
+                            <Avatar name={a.name} id={a.mid} size={46} ring={isSelf} />
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[18px] font-bold flex items-center gap-2 flex-wrap">
+                                    {a.name}
+                                    {isSelf && <span className="text-[14px] font-normal text-accent-deep inline-flex items-center gap-1"><Ico name="star" size={14} />你的作品</span>}
+                                    {a.role !== 'student' && <span className="text-[12px] font-normal sticker-sm px-2" style={{ boxShadow: 'none' }}>{ROLE_LABEL[a.role]}</span>}
+                                    {late && a.role === 'student' && <span className="text-[14px] font-normal text-warn">遲交</span>}
+                                    {tag}
+                                </div>
+                                <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 mt-0.5 text-left block max-w-full truncate">
+                                    {hostOf(a.url)} ↗
+                                </button>
+                            </div>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                                {!isSelf && (iCommented || duty) && (
+                                    <span className={`text-[16px] flex items-center gap-1.5 ${iCommented ? 'text-ok' : 'text-accent'}`}>
+                                        <Ico name={iCommented ? 'check' : 'square'} size={16} />
+                                        {iCommented ? '已回饋' : duty ? (duty.required ? '你負責回饋' : '請協助回饋') : '待回饋'}
+                                    </span>
+                                )}
+                                {a.role === 'student' && (
+                                    <span className={`text-[14px] tnum ${needsMore ? 'text-warn' : 'text-ink-muted'}`}>
+                                        {peerOn(a.week) ? `同學回饋 ${pc}/${PEERS_PER_WEEK}${coachDone(k, a) ? '・教練 ✓' : ''}` : (coachDone(k, a) ? '教練 ✓' : '等教練回饋')}
+                                    </span>
+                                )}
+                                {a.role === 'guest' && (
+                                    <span className="text-[14px] text-ink-muted">{coachDone(k, a) ? '教練 ✓' : '等教練回饋'}</span>
+                                )}
+                            </div>
+                        </div>
+                        {cs.length > 0 && (
+                            <div className="mt-5 space-y-4 md:pl-[62px]">
+                                {cs.map(c => <React.Fragment key={c.id}>{CommentItem({ c, a })}</React.Fragment>)}
+                            </div>
+                        )}
+                        <div className="md:pl-[62px]">
+                            <CommentBox key={a.id} placeholder={isSelf ? "補充你的創作理念、想被看的重點…" : "寫下你的回饋…（可以換行）"}
+                                onSubmit={(t) => submitComment(k, a, t)} />
+                        </div>
+                    </div>
+                );
+            };
+
+            /* 回饋牆：一張作品小卡（縮圖 + 網址），回饋要點開才看得到 */
+            const GridCard = ({ a, duty }) => {
+                const isSelf = a.mid === myId;
+                const n = cd.comments.filter(c => c.assignmentId === a.id && c.mid !== a.mid).length;
+                const iCommented = cd.comments.some(c => c.assignmentId === a.id && c.mid === myId);
+                const pc = peerCount(k, a);
+                const late = a.role === 'student' && tsOf(a) > dueOf(a.week);
+                return (
+                    <div className={`sticker overflow-hidden flex flex-col ${duty && !iCommented ? 'hero' : ''}`} style={isSelf ? { border: '2px solid var(--accent-line)' } : {}}>
+                        <button onClick={() => openLink(a.url)} className="block w-full text-left" aria-label={`打開 ${a.name} 的作品`}>
+                            <Thumb url={a.url} />
+                        </button>
+                        <div className="p-4 flex flex-col gap-2 flex-1">
+                            <div className="flex items-center gap-2.5">
+                                <Avatar name={a.name} id={a.mid} size={32} />
+                                <div className="min-w-0 flex-1">
+                                    <div className="text-[16px] font-bold flex items-center gap-1.5 flex-wrap leading-tight">
+                                        {a.name}
+                                        {isSelf && <span className="text-[13px] font-normal text-accent-deep">你的作品</span>}
+                                        {a.role !== 'student' && <span className="text-[12px] font-bold px-2 rounded-full bg-accent text-white inline-flex items-center gap-1"><Ico name="shield" size={11} />教練</span>}
+                                        {late && <span className="text-[13px] font-normal text-warn">遲交</span>}
+                                    </div>
+                                </div>
+                                {!isSelf && (iCommented || duty) && (
+                                    <span className={`text-[13px] shrink-0 flex items-center gap-1 ${iCommented ? 'text-ok' : 'text-accent'}`}>
+                                        <Ico name={iCommented ? 'check' : 'square'} size={14} />{iCommented ? '已回饋' : '你負責'}
+                                    </span>
+                                )}
+                            </div>
+                            <button onClick={() => openLink(a.url)} className="text-[14px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">{a.url}</button>
+                            <div className="text-[13px] text-ink-muted tnum">
+                                {a.role === 'student' && peerOn(a.week) ? `同學回饋 ${pc}/${PEERS_PER_WEEK}${coachDone(k, a) ? '・教練 ✓' : ''}` : a.role === 'student' ? (coachDone(k, a) ? '教練 ✓' : '等教練回饋') : a.role === 'guest' ? (coachDone(k, a) ? '教練 ✓' : '等教練回饋') : '自由留言'}
+                            </div>
+                            <button onClick={() => setOpenWork(a.id)}
+                                className="mt-auto pt-2 w-full">
+                                <span className="block w-full rounded-xl py-2 text-[15px] font-bold bg-accent-soft text-accent-deep hover:brightness-95">
+                                    查看教練跟同學的回饋{n > 0 ? `（${n}）` : ''}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+
+            /* 本週任務頁：要回饋的一位同學（精簡版，只顯示作者補充和你自己的回饋） */
+            const DutyCard = ({ d }) => {
+                const a = d.a;
+                const authorNotes = cd.comments.filter(c => c.assignmentId === a.id && c.mid === a.mid);
+                const myNotes = cd.comments.filter(c => c.assignmentId === a.id && c.mid === myId);
+                const done = myNotes.length > 0;
+                return (
+                    <div className={`sticker p-5 ${done ? 'done' : 'hero'}`}>
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <Avatar name={a.name} id={a.mid} size={42} />
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[18px] font-bold flex items-center gap-2 flex-wrap">
+                                    {a.name}
+                                    {a.role !== 'student' && <span className="text-[12px] font-normal sticker-sm px-2" style={{ boxShadow: 'none' }}>{ROLE_LABEL[a.role]}</span>}
+                                    {!d.required && <span className="text-[14px] font-normal text-ink-muted">請協助・不扣分</span>}
+                                    {(myRole === 'coach' || d.showWeek) && <span className="text-[13px] font-normal text-ink-muted tnum">W{a.week + 1}</span>}
+                                    {a.role === 'student' && tsOf(a) > dueOf(a.week) && <span className="text-[13px] font-normal text-warn">遲交</span>}
+                                </div>
+                                <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">打開作品：{hostOf(a.url)} ↗</button>
+                            </div>
+                            <span className={`text-[16px] shrink-0 flex items-center gap-1.5 ${done ? 'text-ok' : 'text-accent'}`}>
+                                <Ico name={done ? 'check' : 'square'} size={16} />{done ? '已回饋' : '待回饋'}
+                            </span>
+                        </div>
+                        {authorNotes.length > 0 && (
+                            <div className="mt-4 space-y-3">{authorNotes.map(c => <React.Fragment key={c.id}>{CommentItem({ c, a })}</React.Fragment>)}</div>
+                        )}
+                        {myNotes.length > 0 && (
+                            <div className="mt-4 space-y-3">{myNotes.map(c => <React.Fragment key={c.id}>{CommentItem({ c, a })}</React.Fragment>)}</div>
+                        )}
+                        {!done && <CommentBox key={'duty-' + a.id} placeholder={`寫給 ${a.name} 的回饋…（可以換行）`} onSubmit={(t) => submitComment(k, a, t)} />}
+                    </div>
+                );
+            };
+
+            /* --- 畫面 --------------------------------------------- */
+            return (
+                <div className="min-h-screen lg:flex">
+                    {/* 側邊：桌機 */}
+                    <nav className="hidden lg:flex flex-col w-64 shrink-0 px-6 py-8 sticky top-0 h-screen" style={{ borderRight: '1px solid var(--line)', background: 'var(--surface)' }}>
+                        <div className="text-center">
+                            <div className="flex justify-center"><Ico name="bag" size={34} stroke={1.6} className="text-accent" /></div>
+                            <div className="text-[16px] font-bold leading-snug mt-2"><span className="marker">{PORTAL_TITLE}</span></div>
+                            <div className="fun text-[12px] tracking-[.16em] text-ink-muted mt-2">{CAMP_PERIOD}</div>
+                        </div>
+                        <div className="sticker-sm p-3 mt-7 flex items-center gap-3">
+                            <Avatar name={member.name} id={myId} size={40} />
+                            <div className="min-w-0">
+                                <div className="text-[16px] truncate">{member.name}</div>
+                                <div className="text-[12px] text-ink-muted truncate">{myCamps.map(c => `${CAMPS[c].short}${roleIn(c) !== 'student' ? '・' + ROLE_LABEL[roleIn(c)] : ''}`).join(' / ')}</div>
+                            </div>
+                        </div>
+                        <div className="mt-7 flex-1 space-y-2.5">
+                            {NAV.map(n => (
+                                <button key={n.key} onClick={() => setView(n.key)}
+                                    className={`w-full text-left px-4 py-2.5 text-[16px] flex items-center gap-3 rounded-2xl transition ${view === n.key ? 'bg-accent-soft text-accent-deep font-bold' : 'hover:bg-black/5'}`}>
+                                    <Ico name={n.icon} size={20} />{n.label}
+                                </button>
+                            ))}
+                        </div>
+                        <button onClick={doLogout} className="text-[14px] text-ink-muted hover:text-bad transition text-left px-4">登出</button>
+                    </nav>
+
+                    <main className="flex-1 min-w-0 px-5 md:px-10 lg:px-14 py-8 lg:py-12 pb-32 lg:pb-14">
+                        <div className={`mx-auto lg:mx-0 ${view === 'peer' || view === 'admin' ? 'max-w-3xl lg:max-w-5xl' : 'max-w-3xl lg:max-w-4xl'}`}>
+
+                            {/* 手機頁首 */}
+                            <div className="lg:hidden mb-7">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <Ico name="bag" size={26} stroke={1.6} className="text-accent" />
+                                        <span className="text-[16px] font-bold"><span className="marker">{PORTAL_TITLE}</span></span>
+                                    </div>
+                                    <button onClick={() => { if (confirm('要登出嗎？')) doLogout(); }} aria-label="登出">
+                                        <Avatar name={member.name} id={myId} size={38} />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* ===================== 本週任務：交作業 + 回饋 ===================== */}
+                            {view === 'upload' && (() => {
+                                const w = activeWeek;
+                                const ws = activeWeeks;
+                                const lastW = ws[ws.length - 1];
+                                const fws = feedbackWeeks;
+                                const fw = fws.length ? fws[0] : null;
+                                const multiFb = fws.length > 1;
+                                const sts = fws.map(i => statsOf(k, myId, i));
+                                const st = fw === null ? null : {
+                                    items: sts.flatMap(x => x.items),
+                                    required: sts.reduce((n, x) => n + x.required, 0),
+                                    done: sts.reduce((n, x) => n + x.done, 0)
+                                };
+                                const otherWeeks = WEEKS.map((_, i) => i).filter(i => !ws.includes(i));
+                                const cdn = countdown(dueOf(w));
+                                const todo = myRole === 'coach' ? 0 : coachTodo(k);
+                                const isCoachHere = myRole === 'coach';
+                                // 教練：到這週為止、所有人交的作業（自己的除外），依週次分組
+                                const iReplied = (a) => cd.comments.some(c => c.assignmentId === a.id && c.mid === myId);
+                                const coachWeeks = isCoachHere ? WEEKS.map((_, i) => i).filter(i => i <= lastW).map(i => {
+                                    const subs = L.weekSubs(cd.assignments, i).filter(a => a.role !== 'coach' && a.mid !== myId);
+                                    return { i, subs, todo: subs.filter(a => !iReplied(a)), done: subs.filter(iReplied) };
+                                }).filter(g => g.subs.length > 0) : [];
+                                const coachTodoN = coachWeeks.reduce((n, g) => n + g.todo.length, 0);
+                                const coachDoneList = coachWeeks.flatMap(g => g.done).slice().reverse();
+                                const stepNo = (n, label, right) => (
+                                    <div className="text-[18px] font-bold mb-3 flex items-center gap-2 flex-wrap">
+                                        <span className="fun w-7 h-7 rounded-full bg-accent text-white inline-flex items-center justify-center text-[16px]">{n}</span>
+                                        {label}{right}
+                                    </div>
+                                );
+                                return (
+                                    <div className="pop-in">
+                                        <div className="mb-8">
+                                            <h1 className="text-[28px] md:text-[32px] font-bold leading-snug">{greeting()}，{member.name}！</h1>
+                                            <p className="text-[16px] text-ink-soft mt-2 whitespace-pre-wrap">{announcement || TAGLINE}</p>
+                                            <p className="text-[16px] mt-3 flex items-start gap-2 tnum">
+                                                <Ico name="clock" size={17} className="text-accent shrink-0 mt-1" />
+                                                <span>{cdn ? <>{weekLabel(ws)}作業還剩 <b className="fun text-[18px]">{cdn.d}</b> 天 <b className="fun text-[18px]">{cdn.h}</b> 小時（{md(WEEKS[w].due)} 週日 23:59 截止）</> : '營期的作業都截止囉，辛苦了！'}</span>
+                                            </p>
+                                        </div>
+                                        {CampTabs()}
+                                        {todo > 0 && (
+                                            <button onClick={() => { setView('admin'); setAdminTab('overview'); }}
+                                                className="w-full sticker p-4 mb-8 text-left text-[16px] flex items-center gap-2 bg-accent-soft">
+                                                <Ico name="shield" size={17} className="text-accent" />還有 {todo} 份作業等教練回饋 →
+                                            </button>
+                                        )}
+
+                                        {isCoachHere && (
+                                            <div className="mb-10">
+                                                {stepNo(1, '回饋同學的作業', <span className="fun text-[16px] tnum text-ink-soft ml-auto">{coachTodoN > 0 ? `還有 ${coachTodoN} 份` : ''}</span>)}
+                                                {coachWeeks.length === 0 ? (
+                                                    <div className="sticker p-6 text-[16px] text-ink-soft flex items-center gap-2"><Ico name="clock" size={18} />同學交作業之後，會出現在這裡。</div>
+                                                ) : coachTodoN === 0 ? (
+                                                    <div className="sticker p-6 text-[16px] text-ok flex items-center gap-2"><Ico name="sparkle" size={18} />目前交上來的作業都回饋完了！</div>
+                                                ) : coachWeeks.filter(g => g.todo.length > 0).map(g => (
+                                                    <div key={g.i} className="mb-6">
+                                                        <p className="text-[14px] text-ink-soft mb-3 tnum">第 {g.i + 1} 週・{CAMPS[k].tasks[g.i]}・已回 {g.done.length} / {g.subs.length}{ws.includes(g.i) && now <= dueOf(w) ? '（還沒截止，陸續會有人交）' : ''}</p>
+                                                        <div className="space-y-5">{g.todo.map(a => <React.Fragment key={a.id}>{DutyCard({ d: { a, required: true } })}</React.Fragment>)}</div>
+                                                    </div>
+                                                ))}
+                                                {coachDoneList.length > 0 && (
+                                                    <details className="mt-2">
+                                                        <summary className="cursor-pointer text-[16px] text-ink-soft select-none">已回饋的作業（{coachDoneList.length} 份）</summary>
+                                                        <div className="space-y-5 mt-5">{coachDoneList.map(a => <React.Fragment key={a.id}>{DutyCard({ d: { a, required: true } })}</React.Fragment>)}</div>
+                                                    </details>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {stepNo(isCoachHere ? 2 : 1, isCoachHere ? '上傳你的文章' : '交作業', isCoachHere ? <span className="text-[14px] font-normal text-ink-soft">選填，同學可以自由留言</span> : null)}
+                                        <div className="space-y-5">{ws.map(i => <React.Fragment key={i}>{UploadRow({ i })}</React.Fragment>)}</div>
+
+                                        {isStudent && (
+                                            <>
+                                                <div className="text-[18px] font-bold mt-10 mb-3 flex items-center gap-2 flex-wrap">
+                                                    <span className="fun w-7 h-7 rounded-full bg-accent text-white inline-flex items-center justify-center text-[16px]">2</span>
+                                                    {fw !== null ? `回饋同學的${weekLabel(fws)}作業` : '回饋同學'}
+                                                    {st && st.required > 0 && <span className="fun text-[16px] tnum text-ink-soft ml-auto">{st.done} / {st.required}</span>}
+                                                </div>
+                                                {fw === null ? (
+                                                    <div className="sticker p-6 text-[16px] text-ink-soft flex items-center gap-2">
+                                                        <Ico name="clock" size={18} />{now < dueOf(0) ? `第 1 週作業截止（${md(WEEKS[0].due)} 23:59）後，這裡會出現你要回饋的 ${PEERS_PER_WEEK} 位同學。` : '營期的回饋都結束了，辛苦了！'}
+                                                    </div>
+                                                ) : st.items.length === 0 ? (
+                                                    <div className="sticker p-6 text-[16px] text-ink-soft">{weekLabel(fws)}你沒有準時交作業，所以這次沒有分配到回饋任務。想留言的話可以到「回饋牆」。</div>
+                                                ) : (
+                                                    <>
+                                                        <p className="text-[14px] text-ink-soft mb-4">期限 {md(WEEKS[fws[fws.length - 1]].feedbackDue)}（日）23:59・每位少回饋一則扣 ${PENALTY_FEEDBACK}</p>
+                                                        {st.required > 0 && <div className="mb-5"><Meter value={st.done} max={st.required} /></div>}
+                                                        {st.required > 0 && st.done >= st.required && (
+                                                            <p className="text-[16px] mb-5 flex items-center gap-2 text-ok"><Ico name="sparkle" size={17} />這次的回饋全部完成，讚啦！</p>
+                                                        )}
+                                                        <div className="space-y-5">
+                                                            {st.items.map(d => <React.Fragment key={d.a.id}>{DutyCard({ d: { ...d, showWeek: multiFb } })}</React.Fragment>)}
+                                                        </div>
+                                                    </>
+                                                )}
+                                                <button onClick={() => { setPeerWeek(fw !== null ? fw : null); setView('peer'); }}
+                                                    className="mt-5 text-[16px] text-accent-deep underline underline-offset-4">看大家的作品和回饋 → 回饋牆</button>
+                                            </>
+                                        )}
+
+                                        <details className="mt-10">
+                                            <summary className="cursor-pointer text-[16px] text-ink-soft select-none">其他週次（補交、看紀錄）</summary>
+                                            <div className="space-y-5 mt-5">
+                                                {otherWeeks.map(i => <React.Fragment key={i}>{UploadRow({ i })}</React.Fragment>)}
+                                            </div>
+                                        </details>
+                                    </div>
+                                );
+                            })()}
+
+                            {/* ===================== 互評 ===================== */}
+                            {view === 'peer' && (() => {
+                                const defaultWeek = activeFeedbackWeek !== null ? activeFeedbackWeek : activeWeek;
+                                const w = peerWeek !== null ? peerWeek : defaultWeek;
+                                const al = allocs[k][w];
+                                const opened = now > dueOf(w);
+                                const subs = L.weekSubs(cd.assignments, w);
+                                const st = statsOf(k, myId, w);
+                                const dutyIds = new Map(st.items.map(d => [d.a.id, d]));
+                                // 自己的作品不放；教練的作品混在一起，只用標籤標註
+                                const needs = (a) => opened && a.role === 'student' && peerOn(a.week) && peerCount(k, a) < PEERS_PER_WEEK;
+                                const myTodo = (a) => opened && dutyIds.has(a.id) && !cd.comments.some(c => c.assignmentId === a.id && c.mid === myId);
+                                const others = subs.filter(a => a.mid !== myId)
+                                    .sort((x, y) => (myTodo(y) - myTodo(x)) || (needs(y) - needs(x)) || tsOf(x) - tsOf(y));
+                                const pending = cd.roster.filter(m => m.role !== 'coach' && !subs.some(a => a.mid === m.id));
+                                return (
+                                    <div className="pop-in">
+                                        <Title icon="chat" sub="大家每週的作品都在這裡，可以自由看、自由留言。分配給你的回饋在「本週任務」就能完成。">
+                                            回饋牆
+                                        </Title>
+                                        {CampTabs()}
+
+                                        <div className="flex gap-2.5 overflow-x-auto scrollbar-hide -mx-5 px-5 md:mx-0 md:px-0 pb-3 mb-6">
+                                            {WEEKS.map((x, i) => (
+                                                <button key={i} onClick={() => setPeerWeek(i)}
+                                                    className={`shrink-0 sticker-sm px-4 py-2 fun text-[16px] tnum transition ${i === w ? 'bg-accent text-white' : 'bg-surface'}`}>
+                                                    W{i + 1}<span className="text-[12px] ml-1.5 opacity-70">{md(x.due)}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        {isStudent && opened && st.remaining.length > 0 && now <= al.fbDue && (
+                                            <button onClick={() => setView('upload')} className="w-full sticker p-4 mb-6 text-left text-[16px] flex items-center gap-2 bg-accent-soft">
+                                                <Ico name="arrow" size={17} className="text-accent" />你還有 {st.remaining.length} 位同學要回饋，到「本週任務」完成 →
+                                            </button>
+                                        )}
+
+
+                                        {others.length > 0 && (
+                                            <>
+                                                <p className="text-[14px] text-ink-soft mb-4">{peerOn(w) ? `同學回饋還不到 ${PEERS_PER_WEEK} 則的排在前面，有空的話幫忙補一則吧！` : `第 ${w + 1} 次作業只有教練回饋，同學不用互評（想留言也可以）。`}</p>
+                                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{others.map(a => <React.Fragment key={a.id}>{GridCard({ a, duty: opened ? dutyIds.get(a.id) : undefined })}</React.Fragment>)}</div>
+                                            </>
+                                        )}
+
+                                        {others.length === 0 && (
+                                            <div className="sticker p-10 text-center mt-6">
+                                                <div className="flex justify-center"><Ico name="inbox" size={40} stroke={1.5} className="text-ink-faint" /></div>
+                                                <p className="text-[16px] text-ink-soft mt-3">這一週還沒有其他人的作品</p>
+                                            </div>
+                                        )}
+
+                                        {pending.length > 0 && (
+                                            <div className="mt-8 sticker-sm p-5" style={{ boxShadow: 'none', background: 'transparent', borderStyle: 'dashed' }}>
+                                                <div className="text-[16px] text-ink-soft mb-3 flex items-center gap-2"><Ico name="square" size={16} />還沒交的 {pending.length} 位</div>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {pending.map(m => (
+                                                        <span key={m.id} className="px-3 py-1 text-[16px] text-ink-muted flex items-center gap-1.5">
+                                                            <i className="w-2.5 h-2.5 rounded-full inline-block opacity-40" style={{ background: colorOf(m.id) }}></i>
+                                                            {m.name}{m.id === myId && '（你）'}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {(() => {
+                                            const oa = openWork && cd.assignments.find(x => x.id === openWork);
+                                            if (!oa) return null;
+                                            return ReactDOM.createPortal(
+                                                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true">
+                                                    <div className="absolute inset-0 bg-black/40" onClick={() => setOpenWork(null)}></div>
+                                                    <div className="relative w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl pop-in" style={{ background: 'var(--paper)' }}>
+                                                        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3" style={{ background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
+                                                            <span className="text-[16px] font-bold">{oa.name} 的作品・第 {oa.week + 1} 週</span>
+                                                            <button onClick={() => setOpenWork(null)} className="w-9 h-9 rounded-full hover:bg-black/5 flex items-center justify-center" aria-label="關閉"><Ico name="x" size={20} /></button>
+                                                        </div>
+                                                        <div className="p-4 sm:p-5">{WorkCard({ a: oa, duty: opened ? dutyIds.get(oa.id) : undefined })}</div>
+                                                    </div>
+                                                </div>, document.body
+                                            );
+                                        })()}
+                                    </div>
+                                );
+                            })()}
+
+                            {/* ===================== 我的回饋 ===================== */}
+                            {view === 'inbox' && (() => {
+                                const mine = cd.assignments.filter(a => a.mid === myId).sort((x, y) => x.week - y.week || tsOf(x) - tsOf(y));
+                                const total = cd.comments.filter(c => mine.some(a => a.id === c.assignmentId) && c.mid !== myId).length;
+                                return (
+                                    <div className="pop-in">
+                                        <Title icon="mail" sub={total > 0 ? `目前收到 ${total} 則回饋。` : "同學和教練回饋你的作品後會出現在這裡。"}>我收到的回饋</Title>
+                                        {CampTabs()}
+                                        {mine.length === 0 && (
+                                            <div className="sticker p-10 text-center">
+                                                <div className="flex justify-center"><Ico name="inbox" size={40} stroke={1.5} className="text-ink-faint" /></div>
+                                                <p className="text-[16px] text-ink-soft mt-3">你還沒有交過作業喔</p>
+                                            </div>
+                                        )}
+                                        <div className="space-y-6">
+                                            {mine.map(a => {
+                                                const cs = cd.comments.filter(c => c.assignmentId === a.id && c.mid !== myId)
+                                                    .sort((x, y) => (y.isCoach - x.isCoach) || tsOf(x) - tsOf(y));
+                                                const rv = (allocs[k][a.week].reviewers.get(a.id) || []);
+                                                return (
+                                                    <div key={a.id} className="sticker p-5 md:p-6">
+                                                        <div className="flex items-center justify-between gap-4 flex-wrap">
+                                                            <div className="flex items-center gap-3">
+                                                                <span className="fun text-[16px] sticker-sm px-3 py-1" style={{ boxShadow: 'none' }}>W{a.week + 1}</span>
+                                                                <span className="text-[16px]">{CAMPS[k].tasks[a.week]}</span>
+                                                            </div>
+                                                            <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} ↗</button>
+                                                        </div>
+                                                        {rv.length > 0 && myRole !== 'coach' && (
+                                                            <p className="text-[14px] text-ink-muted mt-2">負責回饋你的同學：{rv.map(m => nameOf(k, m)).join('、')}</p>
+                                                        )}
+                                                        {cs.length === 0 ? (
+                                                            <p className="text-[16px] text-ink-muted mt-4 flex items-center gap-2"><Ico name="clock" size={16} />還沒有人回饋這一篇</p>
+                                                        ) : (
+                                                            <div className="mt-5 space-y-4">
+                                                                {cs.map(c => (
+                                                                    <div key={c.id} className="flex gap-3">
+                                                                        <Avatar name={c.name} id={c.mid} size={38} />
+                                                                        <div className="flex-1 min-w-0">{CommentItem({ c, a })}</div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+
+                            {/* ===================== 成就 ===================== */}
+                            {view === 'status' && (() => {
+                                const badges = getBadges(k, myId);
+                                const got = badges.filter(b => b.got);
+                                const dep = depositOf(k, myId);
+                                const tabs = [{ k: 'badges', i: 'award', l: '徽章' }]
+                                    .concat(isStudent ? [{ k: 'deposit', i: 'coin', l: '保證金' }] : [])
+                                    .concat([{ k: 'board', i: 'chart', l: '全班進度' }, { k: 'rules', i: 'doc', l: '規則' }]);
+                                const tab = tabs.some(t => t.k === statusTab) ? statusTab : 'badges';
+                                const students = cd.roster.filter(m => m.role === 'student');
+                                return (
+                                    <div className="pop-in">
+                                        <Title icon="award">我的成就</Title>
+                                        {CampTabs()}
+                                        <div className="flex gap-2.5 overflow-x-auto scrollbar-hide -mx-5 px-5 md:mx-0 md:px-0 pb-3 mb-7">
+                                            {tabs.map(t => (
+                                                <button key={t.k} onClick={() => setStatusTab(t.k)}
+                                                    className={`shrink-0 sticker-sm px-4 py-2 text-[16px] transition flex items-center gap-2 ${tab === t.k ? 'bg-accent text-white' : 'bg-surface'}`}>
+                                                    <Ico name={t.i} size={16} />{t.l}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        {tab === 'badges' && (
+                                            <div>
+                                                <div className="sticker p-6 mb-6 text-center">
+                                                    <div className="text-[16px] text-ink-soft">已解鎖</div>
+                                                    <div className="fun text-[46px] leading-none mt-1 tnum">{got.length}<span className="text-[20px] text-ink-muted"> / {badges.length}</span></div>
+                                                    <div className="mt-4 max-w-xs mx-auto"><Meter value={got.length} max={badges.length} /></div>
+                                                </div>
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                                    {badges.map(b => (
+                                                        <div key={b.name} className="sticker p-5 text-center" style={b.got ? {} : { filter: 'grayscale(1)', opacity: .5 }}>
+                                                            <div className="flex justify-center relative">
+                                                                <Ico name={b.icon} size={38} stroke={1.6} className={b.got ? 'text-accent' : 'text-ink-faint'} />
+                                                                {!b.got && <Ico name="lock" size={15} className="text-ink-muted absolute -right-1 -bottom-1" />}
+                                                            </div>
+                                                            <div className="text-[16px] font-bold mt-2">{b.name}</div>
+                                                            <div className="text-[14px] text-ink-soft mt-1 leading-snug">{b.desc}</div>
+                                                            {!b.got && b.goal > 1 && <div className="fun text-[14px] text-ink-muted mt-2 tnum">{Math.min(b.now, b.goal)} / {b.goal}</div>}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {tab === 'deposit' && (
+                                            <div>
+                                                <div className="sticker p-6 md:p-7">
+                                                    <div className="text-center">
+                                                        <div className="text-[16px] text-ink-soft">目前可以退回</div>
+                                                        <div className={`fun text-[54px] leading-none mt-1 tnum ${dep.remaining === DEPOSIT_TOTAL ? '' : dep.remaining === 0 ? 'text-bad' : 'text-warn'}`}>${dep.remaining}</div>
+                                                        <div className="fun text-[16px] text-ink-muted mt-1 tnum">總額 ${DEPOSIT_TOTAL}</div>
+                                                    </div>
+                                                    <div className="mt-5"><Meter value={dep.remaining} max={DEPOSIT_TOTAL} color={dep.remaining === DEPOSIT_TOTAL ? undefined : dep.remaining === 0 ? '#d03b3b' : '#fab219'} /></div>
+                                                    <div className="grid grid-cols-2 gap-3 mt-5">
+                                                        <div className="sticker-sm p-3 text-center" style={{ boxShadow: 'none', background: 'var(--paper)' }}>
+                                                            <div className="text-[14px] text-ink-soft">沒交／遲交</div>
+                                                            <div className="fun text-[18px] tnum mt-1">{dep.missedWork + dep.lateWork} 次 <span className="text-bad text-[16px]">−${(dep.missedWork + dep.lateWork) * PENALTY_WORK}</span></div>
+                                                        </div>
+                                                        <div className="sticker-sm p-3 text-center" style={{ boxShadow: 'none', background: 'var(--paper)' }}>
+                                                            <div className="text-[14px] text-ink-soft">少回饋</div>
+                                                            <div className="fun text-[18px] tnum mt-1">{dep.missedFeedback} 位 <span className="text-bad text-[16px]">−${dep.missedFeedback * PENALTY_FEEDBACK}</span></div>
+                                                        </div>
+                                                    </div>
+                                                    <p className="text-[14px] text-ink-soft mt-4 text-center">只計算已經過期限的週次，還沒到期的不會扣。最多扣到保證金總額。</p>
+                                                </div>
+                                                <div className="space-y-3 mt-6">
+                                                    {dep.rows.map(r => (
+                                                        <div key={r.week} className="sticker-sm p-4 flex items-center gap-4 flex-wrap">
+                                                            <span className="fun text-[16px] w-10 shrink-0">W{r.week + 1}</span>
+                                                            <span className="fun text-[16px] tnum w-14 shrink-0">{md(r.due)}</span>
+                                                            <span className="text-[16px] flex-1 min-w-[110px] flex items-center gap-1.5">
+                                                                <Ico name="upload" size={15} className="text-ink-muted" />
+                                                                <Ico name={STATE[r.work].icon} size={16} className={STATE[r.work].color} />
+                                                                <span className="text-ink-soft">{STATE[r.work].label}</span>
+                                                            </span>
+                                                            <span className="text-[16px] flex-1 min-w-[140px] flex items-center gap-1.5">
+                                                                <Ico name="chat" size={15} className="text-ink-muted" />
+                                                                <Ico name={STATE[r.fb].icon} size={16} className={STATE[r.fb].color} />
+                                                                <span className="text-ink-soft">{STATE[r.fb].label}</span>
+                                                                {r.stats.required > 0 && <span className="fun text-[14px] text-ink-muted tnum">{r.stats.done}/{r.stats.required}</span>}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {tab === 'board' && ProgressTable({ students, showDeposit: false })}
+
+                                        {tab === 'rules' && (
+                                            <div className="space-y-5">
+                                                {[
+                                                    { icon: 'clock', label: '營期', text: `${CAMP_PERIOD}，共 ${WEEKS.length} 次繳交` },
+                                                    { icon: 'pen', label: '每週要交什麼', text: CAMPS[k].tasks.map((t, i) => `W${i + 1}（${md(WEEKS[i].due)}）${t}`).join('\n') },
+                                                    { icon: 'chat', label: '同儕回饋', text: `每週作業截止後，系統從「準時交作業的同學」裡隨機分配，每人回饋 ${PEERS_PER_WEEK} 位、也會收到 ${PEERS_PER_WEEK} 位同學的回饋（有同學補交作業時，偶爾要多回饋 1 位，系統會輪流分配）。\n回饋期限是下一週的週日 23:59。${WEEKS.some((_, i) => !peerOn(i)) ? `\n${WEEKS.map((_, i) => i).filter(i => !peerOn(i)).map(i => `第 ${i + 1} 次`).join('、')}作業只有教練回饋，同學不用互評。` : ''}\n回饋框可以換行，寫完按「送出」或 Ctrl／⌘ + Enter。` },
+                                                    { icon: 'shield', label: '教練回饋', text: `${CAMPS[k].coach} 會回饋每一位同學的作業，逾期補交的作業也會回饋。` }
+                                                ].map(item => (
+                                                    <div key={item.label} className="sticker p-5">
+                                                        <div className="text-[16px] font-bold mb-2 flex items-center gap-2"><Ico name={item.icon} size={18} className="text-accent" /><span className="marker">{item.label}</span></div>
+                                                        <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{item.text}</p>
+                                                    </div>
+                                                ))}
+                                                <div className="sticker p-6">
+                                                    <div className="text-[18px] font-bold mb-2 flex items-center gap-2"><Ico name="coin" size={20} className="text-accent" /><span className="marker">保證金機制</span></div>
+                                                    <div className="space-y-3 mt-4">
+                                                        {[
+                                                            { ok: true, t: `${WEEKS.length} 週都準時完成作業和回饋 → 保證金 $${DEPOSIT_TOTAL} 全額退回` },
+                                                            { ok: false, t: `作業沒有在截止前交（沒交或遲交）→ 一次扣 $${PENALTY_WORK}` },
+                                                            { ok: false, t: `分配給你的同學，沒有在回饋期限前回饋 → 每少一位扣 $${PENALTY_FEEDBACK}` },
+                                                            { ok: false, t: `扣款最多扣到保證金總額。報名兩個營隊的話，兩營各自計算。` }
+                                                        ].map((r, i) => (
+                                                            <div key={i} className="sticker-sm p-4 flex gap-3 items-start" style={{ boxShadow: 'none', background: r.ok ? '#EAF7EA' : 'var(--paper)' }}>
+                                                                <Ico name={r.ok ? 'check' : 'x'} size={18} className={`mt-1 ${r.ok ? 'text-ok' : 'text-bad'}`} />
+                                                                <p className="text-[16px] leading-relaxed">{r.t}</p>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()}
+
+                            {/* ===================== 管理 ===================== */}
+                            {view === 'admin' && isAdmin && (
+                                <div className="pop-in">
+                                    <Title icon="shield">管理</Title>
+                                    <div className="flex gap-2.5 overflow-x-auto scrollbar-hide -mx-5 px-5 md:mx-0 md:px-0 pb-3 mb-7">
+                                        {[{ k: 'overview', i: 'chart', l: '總覽' }, { k: 'roster', i: 'users', l: '學員名單' }, { k: 'announce', i: 'mail', l: '公告' }].map(t => (
+                                            <button key={t.k} onClick={() => setAdminTab(t.k)}
+                                                className={`shrink-0 sticker-sm px-4 py-2 text-[16px] transition flex items-center gap-2 ${adminTab === t.k ? 'bg-accent text-white' : 'bg-surface'}`}>
+                                                <Ico name={t.i} size={16} />{t.l}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    {adminTab === 'overview' && <>{CampTabs()}{AdminOverview()}</>}
+                                    {adminTab === 'roster' && <RosterEditor myEmail={member.email} showToast={showToast} />}
+                                    {adminTab === 'announce' && <AnnounceEditor initial={announcement} showToast={showToast} />}
+                                </div>
+                            )}
+                        </div>
+                    </main>
+
+                    {/* 手機底部分頁列 */}
+                    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper" style={{ borderTop: '1px solid var(--line)', background: 'var(--surface)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+                        <div className={`grid ${NAV.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
+                            {NAV.map(n => (
+                                <button key={n.key} onClick={() => setView(n.key)} className="py-2.5 flex flex-col items-center gap-0.5">
+                                    <Ico name={n.icon} size={21} className={view === n.key ? 'text-accent' : 'text-ink-muted'} />
+                                    <span className={`text-[11px] ${view === n.key ? 'text-accent' : 'text-ink-muted'}`}>{n.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+
+                    {toast && (
+                        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 lg:bottom-10 z-50 pop-in sticker px-6 py-3 text-[16px] bg-accent text-white">{toast}</div>
+                    )}
+                    {confetti.length > 0 && (
+                        <div className="confetti-layer">
+                            {confetti.map(p => (
+                                <span key={p.id} className="confetti-piece" style={{
+                                    left: p.left + '%', width: p.w, height: p.h, background: p.color,
+                                    borderRadius: p.round ? '50%' : '2px', animationDuration: p.dur + 's', animationDelay: p.delay + 's'
+                                }}></span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+
+            /* --- 以下是畫面用到的小元件（放在 App 裡才拿得到資料） --- */
+
+            function UploadRow({ i }) {
+                const mine = subOf(k, myId, i);
+                const due = dueOf(i);
+                const passed = now > due;
+                const isNow = activeWeeks.includes(i);
+                const st = mine
+                    ? (tsOf(mine) <= due ? { i: 'check', t: '準時', c: 'text-ok' } : { i: 'alert', t: '遲交', c: 'text-warn' })
+                    : myRole === 'coach' ? { i: 'minus', t: '選填', c: 'text-ink-faint' }
+                    : passed ? { i: 'x', t: '沒交', c: 'text-bad' }
+                    : isNow ? { i: 'arrow', t: '本週', c: 'text-accent' }
+                    : { i: 'square', t: '還沒到', c: 'text-ink-faint' };
+                return (
+                    <div className={`sticker p-5 md:p-6 ${isNow && !mine && myRole !== 'coach' ? 'hero' : ''} ${mine ? 'done' : ''} ${!isNow && passed && mine ? 'opacity-70' : ''}`}>
+                        <div className="flex items-center gap-4 flex-wrap">
+                            <div className="fun text-[18px] w-12 h-12 shrink-0 flex items-center justify-center sticker-sm"
+                                style={{ background: isNow ? 'var(--accent)' : 'var(--paper)', color: isNow ? '#fff' : 'var(--ink)' }}>W{i + 1}</div>
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[18px] font-bold">{CAMPS[k].tasks[i]}</div>
+                                <div className="text-[14px] text-ink-soft tnum">{md(WEEKS[i].due)}（日）23:59 截止・回饋期限 {md(WEEKS[i].feedbackDue)}</div>
+                            </div>
+                            <span className={`text-[16px] shrink-0 flex items-center gap-1.5 ${st.c}`}><Ico name={st.i} size={16} />{st.t}</span>
+                        </div>
+                        {mine ? (
+                            <div className="flex items-center justify-between gap-4 mt-4 sticker-sm px-4 py-2.5 bg-accent-soft" style={{ boxShadow: 'none' }}>
+                                <button onClick={() => openLink(mine.url)} className="text-[16px] text-accent-deep truncate underline underline-offset-4 text-left">{mine.url} ↗</button>
+                                {canDeleteAssignment(mine) && (
+                                    <button onClick={() => removeDoc(k, 'assignments', mine.id, '確定要刪除這份作業嗎？刪掉之後可以重新上傳。', '已刪除')}
+                                        className="text-[14px] text-ink-muted hover:text-bad shrink-0">刪除</button>
+                                )}
+                            </div>
+                        ) : (
+                            <LinkInput key={`${k}-${i}`} placeholder={CAMPS[k].hints[i]} onSubmit={(u) => submitAssignment(k, i, u)} />
+                        )}
+                        {mine && passed && !canDeleteAssignment(mine) && canDelete(mine) && (
+                            <p className="text-[14px] text-ink-muted mt-2">截止後不能自己刪除（會影響回饋分配），連結貼錯的話請私訊教練。</p>
+                        )}
+                    </div>
+                );
+            }
+
+            function ProgressTable({ students, showDeposit }) {
+                return (
+                    <div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-2 mb-5 text-[14px] text-ink-soft">
+                            {['ok', 'late', 'miss', 'pending', 'na'].map(s => (
+                                <span key={s} className="flex items-center gap-1.5"><Ico name={STATE[s].icon} size={15} className={STATE[s].color} />{STATE[s].label}</span>
+                            ))}
+                            <span className="text-ink-muted flex items-center gap-1.5">上排 <Ico name="upload" size={14} /> 作業／下排 <Ico name="chat" size={14} /> 回饋</span>
+                        </div>
+                        <div className="sticker p-4 overflow-x-auto">
+                            <table className="min-w-[640px] w-full border-collapse">
+                                <thead>
+                                    <tr>
+                                        <th className="text-left py-2 pr-3 text-[14px] text-ink-soft sticky left-0 bg-surface">學員</th>
+                                        {WEEKS.map((w, i) => (
+                                            <th key={i} className="py-2 px-1 text-center">
+                                                <div className="fun text-[14px]">W{i + 1}</div>
+                                                <div className="fun text-[12px] text-ink-muted tnum">{md(w.due)}</div>
+                                            </th>
+                                        ))}
+                                        {showDeposit && <th className="py-2 pl-2 text-right text-[14px] text-ink-soft">保證金</th>}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {students.map(m => {
+                                        const d = depositOf(k, m.id);
+                                        return (
+                                            <tr key={m.id} style={{ borderTop: '2px dashed rgba(0,0,0,.12)' }}>
+                                                <td className="py-3 pr-3 sticky left-0 bg-surface whitespace-nowrap">
+                                                    <span className="text-[16px] flex items-center gap-2">
+                                                        <i className="w-3 h-3 rounded-full inline-block shrink-0" style={{ background: colorOf(m.id) }}></i>
+                                                        {m.name}{m.id === myId && <span className="text-[14px] text-accent-deep">（你）</span>}
+                                                    </span>
+                                                </td>
+                                                {d.rows.map(r => (
+                                                    <td key={r.week} className="py-3 px-1 text-center leading-tight">
+                                                        <div><Ico name={STATE[r.work].icon} size={16} className={STATE[r.work].color} /></div>
+                                                        <div className="mt-0.5">
+                                                            <Ico name={STATE[r.fb].icon} size={16} className={STATE[r.fb].color} />
+                                                            {showDeposit && r.stats.required > 0 && <div className="fun text-[11px] text-ink-muted tnum">{r.stats.done}/{r.stats.required}</div>}
+                                                        </div>
+                                                    </td>
+                                                ))}
+                                                {showDeposit && (
+                                                    <td className={`py-3 pl-2 text-right fun tnum ${d.remaining === DEPOSIT_TOTAL ? '' : d.remaining === 0 ? 'text-bad' : 'text-warn'}`}>${d.remaining}</td>
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                    {students.length === 0 && (
+                                        <tr><td colSpan={WEEKS.length + 2} className="py-12 text-center text-[16px] text-ink-muted">還沒有學員名單</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                );
+            }
+
+            function AdminOverview() {
+                const students = cd.roster.filter(m => m.role === 'student');
+                const works = cd.assignments.filter(a => a.role !== 'coach').sort((x, y) => x.week - y.week || tsOf(x) - tsOf(y));
+                const noCoach = works.filter(a => !coachDone(k, a));
+                const lowPeer = works.filter(a => a.role === 'student' && peerOn(a.week) && now > dueOf(a.week) && peerCount(k, a) < PEERS_PER_WEEK);
+                const WorkLine = ({ a, extra }) => {
+                    const rv = allocs[k][a.week].reviewers.get(a.id) || [];
+                    return (
+                        <div className="sticker-sm p-3 flex items-center gap-3 flex-wrap" style={{ boxShadow: 'none' }}>
+                            <span className="fun text-[14px] w-9 shrink-0">W{a.week + 1}</span>
+                            <span className="text-[16px] font-bold">{a.name}</span>
+                            {a.role === 'guest' && <span className="text-[12px] text-ink-muted">陪跑參與</span>}
+                            {tsOf(a) > dueOf(a.week) && a.role === 'student' && <span className="text-[12px] text-warn">遲交</span>}
+                            <button onClick={() => openLink(a.url)} className="text-[14px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} ↗</button>
+                            <span className="flex-1"></span>
+                            {extra && rv.length > 0 && (
+                                <span className="text-[14px] text-ink-soft">
+                                    負責：{rv.map(m => {
+                                        const done = cd.comments.some(c => c.assignmentId === a.id && c.mid === m);
+                                        return <span key={m} className={done ? 'text-ok' : 'text-bad'}>{nameOf(k, m)}{done ? '✓' : '✗'} </span>;
+                                    })}
+                                </span>
+                            )}
+                            <button onClick={() => { setPeerWeek(a.week); setView('peer'); }} className="text-[14px] text-accent-deep underline underline-offset-4">去回饋 →</button>
+                        </div>
+                    );
+                };
+                return (
+                    <div className="space-y-8">
+                        <div>
+                            <div className="text-[18px] font-bold mb-3 flex items-center gap-2"><Ico name="shield" size={18} className="text-accent" />教練還沒回饋的作業（{noCoach.length}）</div>
+                            {noCoach.length === 0 ? <p className="text-[16px] text-ok">全部回完了！</p> :
+                                <div className="space-y-2">{noCoach.map(a => <React.Fragment key={a.id}>{WorkLine({ a })}</React.Fragment>)}</div>}
+                        </div>
+                        <div>
+                            <div className="text-[18px] font-bold mb-1 flex items-center gap-2"><Ico name="alert" size={18} className="text-warn" />同學回饋還不到 {PEERS_PER_WEEK} 則（已截止的週次）</div>
+                            <p className="text-[14px] text-ink-soft mb-3">紅色 ✗ 是被分配到、但還沒回饋的同學，可以在群組提醒。</p>
+                            {lowPeer.length === 0 ? <p className="text-[16px] text-ok">目前沒有</p> :
+                                <div className="space-y-2">{lowPeer.map(a => <React.Fragment key={a.id}>{WorkLine({ a, extra: true })}</React.Fragment>)}</div>}
+                        </div>
+                        <div>
+                            <div className="text-[18px] font-bold mb-3 flex items-center gap-2"><Ico name="coin" size={18} className="text-accent" />全班進度與保證金</div>
+                            {ProgressTable({ students, showDeposit: true })}
+                        </div>
+                    </div>
+                );
+            }
+
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
