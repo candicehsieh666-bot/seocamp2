@@ -652,7 +652,7 @@
             const [statusTab, setStatusTab] = useState('badges');
             const [adminTab, setAdminTab] = useState('overview');
             const [peerWeek, setPeerWeek] = useState(null);
-            const [openWork, setOpenWork] = useState(null);   // 回饋牆：正在看哪一份作品的回饋
+            const [openWork, setOpenWork] = useState(null);   // 作品牆：正在看哪一份作品的回饋
             useEffect(() => {
                 if (!openWork) return;
                 const onKey = (e) => { if (e.key === 'Escape') setOpenWork(null); };
@@ -905,7 +905,7 @@
             const NAV = [
                 { key: 'upload', icon: 'upload', label: '本週任務' },
                 { key: 'inbox', icon: 'mail', label: '我收到的回饋' },
-                { key: 'peer', icon: 'chat', label: '回饋牆' },
+                { key: 'peer', icon: 'chat', label: '作品牆' },
                 { key: 'status', icon: 'award', label: '成就' }
             ].concat(isAdmin ? [{ key: 'admin', icon: 'shield', label: '管理' }] : []);
 
@@ -1024,7 +1024,7 @@
                 );
             };
 
-            /* 回饋牆：一張作品小卡（縮圖 + 網址），回饋要點開才看得到 */
+            /* 作品牆：一張作品小卡（縮圖 + 網址），回饋要點開才看得到 */
             const GridCard = ({ a, duty }) => {
                 const isSelf = a.mid === myId;
                 const n = cd.comments.filter(c => c.assignmentId === a.id && c.mid !== a.mid).length;
@@ -1234,7 +1234,7 @@
                                                         <Ico name="clock" size={18} />{now < dueOf(0) ? `第 1 週作業截止（${md(WEEKS[0].due)} 23:59）後，這裡會出現你要回饋的 ${PEERS_PER_WEEK} 位同學。` : '營期的回饋都結束了，辛苦了！'}
                                                     </div>
                                                 ) : st.items.length === 0 ? (
-                                                    <div className="sticker p-6 text-[16px] text-ink-soft">{weekLabel(fws)}你沒有準時交作業，所以這次沒有分配到回饋任務。想留言的話可以到「回饋牆」。</div>
+                                                    <div className="sticker p-6 text-[16px] text-ink-soft">{weekLabel(fws)}你沒有準時交作業，所以這次沒有分配到回饋任務。想留言的話可以到「作品牆」。</div>
                                                 ) : (
                                                     <>
                                                         <p className="text-[14px] text-ink-soft mb-4">期限 {md(WEEKS[fws[fws.length - 1]].feedbackDue)}（日）23:59・每位少回饋一則扣 ${PENALTY_FEEDBACK}</p>
@@ -1248,7 +1248,7 @@
                                                     </>
                                                 )}
                                                 <button onClick={() => { setPeerWeek(fw !== null ? fw : null); setView('peer'); }}
-                                                    className="mt-5 text-[16px] text-accent-deep underline underline-offset-4">看大家的作品和回饋 → 回饋牆</button>
+                                                    className="mt-5 text-[16px] text-accent-deep underline underline-offset-4">看大家的作品和回饋 → 作品牆</button>
                                             </>
                                         )}
 
@@ -1280,7 +1280,7 @@
                                 return (
                                     <div className="pop-in">
                                         <Title icon="chat" sub="大家每週的作品都在這裡，可以自由看、自由留言。分配給你的回饋在「本週任務」就能完成。">
-                                            回饋牆
+                                            作品牆
                                         </Title>
                                         {CampTabs()}
 
