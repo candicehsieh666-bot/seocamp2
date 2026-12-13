@@ -725,6 +725,9 @@
             const myCamps = member ? CAMP_KEYS.filter(k => (member.roles || {})[k] || isAdmin) : [];
             const activeCamp = myCamps.includes(camp) ? camp : myCamps[0];
             const roleIn = (k) => (member && member.roles && member.roles[k]) || (isAdmin ? 'coach' : null);
+            // 兩位教練（管理員）在兩營都用教練模式：先回饋，自己的文章選填
+            const coachMode = (k) => isAdmin || roleIn(k) === 'coach';
+            const shownRole = (k) => coachMode(k) ? 'coach' : roleIn(k);
             const myId = member ? member.id : null;
             useEffect(() => { applyCampTheme(activeCamp || 'seo'); }, [activeCamp]);
 
@@ -907,7 +910,12 @@
             // 這一營還有沒做完的事（給頁籤的小紅點用）
             const needsAttention = (c) => {
                 const r = roleIn(c);
-                if (r !== 'coach' && now <= dueOf(activeWeek) && activeWeeks.some(i => !subOf(c, myId, i))) return true;
+                if (coachMode(c)) {
+                    const last = activeWeeks[activeWeeks.length - 1];
+                    return data[c].assignments.some(a => a.role !== 'coach' && a.mid !== myId && a.week <= last
+                        && !data[c].comments.some(x => x.assignmentId === a.id && x.mid === myId));
+                }
+                if (now <= dueOf(activeWeek) && activeWeeks.some(i => !subOf(c, myId, i))) return true;
                 if (r === 'student' && feedbackWeeks.some(fw => statsOf(c, myId, fw).remaining.length > 0)) return true;
                 return false;
             };
@@ -921,7 +929,7 @@
                             className="sticker-sm px-5 py-2 text-[16px] font-bold transition flex items-center gap-2"
                             style={c === k ? { background: CAMPS[c].color, color: '#fff' } : { boxShadow: 'none', color: 'var(--ink-muted)' }}>
                             {CAMPS[c].title}
-                            {roleIn(c) !== 'student' && <span className="text-[12px] font-normal opacity-80">{ROLE_LABEL[roleIn(c)]}</span>}
+                            {shownRole(c) !== 'student' && <span className="text-[12px] font-normal opacity-80">{ROLE_LABEL[shownRole(c)]}</span>}
                             {c !== k && needsAttention(c) && <i className="w-2.5 h-2.5 rounded-full inline-block bg-bad" title="還有事沒做完"></i>}
                         </button>
                     ))}
@@ -1073,7 +1081,7 @@
                                     {a.name}
                                     {a.role !== 'student' && <span className="text-[12px] font-normal sticker-sm px-2" style={{ boxShadow: 'none' }}>{ROLE_LABEL[a.role]}</span>}
                                     {!d.required && <span className="text-[14px] font-normal text-ink-muted">請協助・不扣分</span>}
-                                    {(myRole === 'coach' || d.showWeek) && <span className="text-[13px] font-normal text-ink-muted tnum">W{a.week + 1}</span>}
+                                    {(coachMode(k) || d.showWeek) && <span className="text-[13px] font-normal text-ink-muted tnum">W{a.week + 1}</span>}
                                     {a.role === 'student' && tsOf(a) > dueOf(a.week) && <span className="text-[13px] font-normal text-warn">遲交</span>}
                                 </div>
                                 <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">打開作品：{hostOf(a.url)} ↗</button>
@@ -1107,7 +1115,7 @@
                             <Avatar name={member.name} id={myId} size={40} />
                             <div className="min-w-0">
                                 <div className="text-[16px] truncate">{member.name}</div>
-                                <div className="text-[12px] text-ink-muted truncate">{myCamps.map(c => `${CAMPS[c].short}${roleIn(c) !== 'student' ? '・' + ROLE_LABEL[roleIn(c)] : ''}`).join(' / ')}</div>
+                                <div className="text-[12px] text-ink-muted truncate">{myCamps.map(c => `${CAMPS[c].short}${shownRole(c) !== 'student' ? '・' + ROLE_LABEL[shownRole(c)] : ''}`).join(' / ')}</div>
                             </div>
                         </div>
                         <div className="mt-7 flex-1 space-y-2.5">
@@ -1153,8 +1161,8 @@
                                 };
                                 const otherWeeks = WEEKS.map((_, i) => i).filter(i => !ws.includes(i));
                                 const cdn = countdown(dueOf(w));
-                                const todo = myRole === 'coach' ? 0 : coachTodo(k);
-                                const isCoachHere = myRole === 'coach';
+                                const isCoachHere = coachMode(k);
+                                const todo = isCoachHere ? 0 : coachTodo(k);
                                 // 教練：到這週為止、所有人交的作業（自己的除外），依週次分組
                                 const iReplied = (a) => cd.comments.some(c => c.assignmentId === a.id && c.mid === myId);
                                 const coachWeeks = isCoachHere ? WEEKS.map((_, i) => i).filter(i => i <= lastW).map(i => {
@@ -1572,12 +1580,12 @@
                 const isNow = activeWeeks.includes(i);
                 const st = mine
                     ? (tsOf(mine) <= due ? { i: 'check', t: '準時', c: 'text-ok' } : { i: 'alert', t: '遲交', c: 'text-warn' })
-                    : myRole === 'coach' ? { i: 'minus', t: '選填', c: 'text-ink-faint' }
+                    : coachMode(k) ? { i: 'minus', t: '選填', c: 'text-ink-faint' }
                     : passed ? { i: 'x', t: '沒交', c: 'text-bad' }
                     : isNow ? { i: 'arrow', t: '本週', c: 'text-accent' }
                     : { i: 'square', t: '還沒到', c: 'text-ink-faint' };
                 return (
-                    <div className={`sticker p-5 md:p-6 ${isNow && !mine && myRole !== 'coach' ? 'hero' : ''} ${mine ? 'done' : ''} ${!isNow && passed && mine ? 'opacity-70' : ''}`}>
+                    <div className={`sticker p-5 md:p-6 ${isNow && !mine && !coachMode(k) ? 'hero' : ''} ${mine ? 'done' : ''} ${!isNow && passed && mine ? 'opacity-70' : ''}`}>
                         <div className="flex items-center gap-4 flex-wrap">
                             <div className="fun text-[18px] w-12 h-12 shrink-0 flex items-center justify-center sticker-sm"
                                 style={{ background: isNow ? 'var(--accent)' : 'var(--paper)', color: isNow ? '#fff' : 'var(--ink)' }}>W{i + 1}</div>
