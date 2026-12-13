@@ -209,11 +209,13 @@
             }
         };
 
-        // 【參加者資料】登入後要先填：SEO 營填網站、社群營在 IG 和 FB 粉專裡選一個。教練不用填
+        // 【參加者資料】登入後要先填：SEO 營填網站、社群營貼一個 IG 或 FB 的網址（Threads 不行）。教練不用填
         const PROFILE_FIELDS = {
             seo:    { fields: [{ key: 'site', label: '你的網站', placeholder: '例如 https://你的網站.com' }], need: 'all' },
             social: { fields: [{ key: 'ig', label: 'Instagram', placeholder: '例如 https://www.instagram.com/帳號 或 @帳號' },
-                               { key: 'fb', label: 'Facebook 粉專', placeholder: '例如 https://www.facebook.com/粉專名稱 或 @粉專名稱' }], need: 'one' }
+                               { key: 'fb', label: 'Facebook 粉專', placeholder: '例如 https://www.facebook.com/粉專名稱' }], need: 'one',
+                      oneLabel: '你經營的 IG 或 FB 網址', oneHint: '貼上 Instagram 帳號或 Facebook 粉專的網址，兩個選一個就好（Threads 不行）',
+                      onePlaceholder: '例如 https://www.instagram.com/帳號' }
         };
         const PROFILE_LABEL = { site: '網站', ig: 'IG', fb: 'FB' };
 
@@ -521,10 +523,10 @@
         function ProfileScreen({ camps, profiles, onSave, onCancel, name }) {
             const [vals, setVals] = useState(() => Object.fromEntries(camps.map(c => [c,
                 Object.fromEntries(PROFILE_FIELDS[c].fields.map(f => [f.key, (profiles[c] && profiles[c][f.key]) || '']))])));
-            // 「選一個」的營隊（社群營）：記住選了 IG 還是 FB
-            const [pick, setPick] = useState(() => Object.fromEntries(camps.map(c => {
-                const fs = PROFILE_FIELDS[c].fields, pr = profiles[c] || {};
-                return [c, (fs.find(f => pr[f.key]) || fs[0]).key];
+            // 「選一個」的營隊（社群營）：只有一個輸入框，貼 IG 或 FB 都可以
+            const [one, setOne] = useState(() => Object.fromEntries(camps.map(c => {
+                const pr = profiles[c] || {};
+                return [c, PROFILE_FIELDS[c].fields.map(f => pr[f.key]).find(Boolean) || ''];
             })));
             const [err, setErr] = useState('');
             const [busy, setBusy] = useState(false);
@@ -535,12 +537,14 @@
                     const cfg = PROFILE_FIELDS[c];
                     let v;
                     if (cfg.need === 'one') {
-                        // 只留選的那一個；貼的是另一個平台的網址就自動改過去
-                        let key = pick[c];
-                        const raw = vals[c][key] || '';
-                        if (/facebook\.com|fb\.com|fb\.me/i.test(raw)) key = 'fb';
-                        else if (/instagram\.com|instagr\.am/i.test(raw)) key = 'ig';
-                        v = Object.fromEntries(cfg.fields.map(f => [f.key, f.key === key ? normalizeProfileUrl(key, raw) : '']));
+                        // 看網址判斷是 IG 還是 FB；Threads 和其他網址不收
+                        const raw = (one[c] || '').trim();
+                        if (!raw) { setErr(`請貼上${cfg.oneLabel}`); return; }
+                        if (/threads\.(net|com)/i.test(raw)) { setErr('Threads 不行喔，請貼 Instagram 或 Facebook 粉專的網址'); return; }
+                        const key = /instagram\.com|instagr\.am/i.test(raw) ? 'ig' : /facebook\.com|fb\.com|fb\.me/i.test(raw) ? 'fb' : null;
+                        if (!key) { setErr('請貼上 Instagram 或 Facebook 的網址（例如 https://www.instagram.com/帳號）'); return; }
+                        const url = normalizeProfileUrl(key, raw.match(/^https?:\/\//i) ? raw : 'https://' + raw.replace(/^\/+/, ''));
+                        v = Object.fromEntries(cfg.fields.map(f => [f.key, f.key === key ? url : '']));
                     } else {
                         v = Object.fromEntries(cfg.fields.map(f => [f.key, normalizeProfileUrl(f.key, vals[c][f.key])]));
                     }
@@ -570,24 +574,22 @@
                                 <div key={c}>
                                     <div className="flex items-center gap-2 mb-3">
                                         <span className="text-[13px] font-bold px-2.5 py-0.5 rounded-full text-white" style={{ background: CAMPS[c].color }}>{CAMPS[c].title}</span>
-                                        {PROFILE_FIELDS[c].need === 'one' && <span className="text-[14px] text-ink-soft">選一個你這次要經營的</span>}
+                                        
                                     </div>
                                     {PROFILE_FIELDS[c].need === 'one' && (
-                                        <div className="flex gap-2 mb-3" role="radiogroup">
-                                            {PROFILE_FIELDS[c].fields.map(f => (
-                                                <button key={f.key} role="radio" aria-checked={pick[c] === f.key}
-                                                    onClick={() => setPick(prev => ({ ...prev, [c]: f.key }))}
-                                                    className={`flex-1 rounded-xl py-2.5 text-[16px] font-bold transition ${pick[c] === f.key ? 'bg-accent text-white' : 'bg-paper text-ink-soft'}`}
-                                                    style={{ border: pick[c] === f.key ? '2px solid var(--ink)' : '1px solid var(--line)' }}>
-                                                    {f.label}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <label className="block">
+                                            <span className="text-[14px] font-bold">{PROFILE_FIELDS[c].oneLabel}</span>
+                                            <span className="block text-[13px] text-ink-soft mt-0.5">{PROFILE_FIELDS[c].oneHint}</span>
+                                            <input value={one[c]} inputMode="url" autoCapitalize="none" autoCorrect="off"
+                                                onChange={e => { const x = e.target.value; setOne(prev => ({ ...prev, [c]: x })); }}
+                                                placeholder={PROFILE_FIELDS[c].onePlaceholder}
+                                                className="mt-2 w-full sticker-sm px-4 py-3 text-[16px] outline-none bg-surface block" />
+                                        </label>
                                     )}
                                     <div className="space-y-3">
-                                        {PROFILE_FIELDS[c].fields.filter(f => PROFILE_FIELDS[c].need !== 'one' || f.key === pick[c]).map(f => (
+                                        {PROFILE_FIELDS[c].fields.filter(() => PROFILE_FIELDS[c].need !== 'one').map(f => (
                                             <label key={f.key} className="block">
-                                                {PROFILE_FIELDS[c].need !== 'one' && <span className="text-[14px] font-bold">{f.label}</span>}
+                                                <span className="text-[14px] font-bold">{f.label}</span>
                                                 <input value={vals[c][f.key]} inputMode="url" autoCapitalize="none" autoCorrect="off"
                                                     onChange={e => { const x = e.target.value; setVals(prev => ({ ...prev, [c]: { ...prev[c], [f.key]: x } })); }}
                                                     placeholder={f.placeholder}
@@ -1444,7 +1446,7 @@
                                                 </div>
                                                 {fw === null ? (
                                                     <div className="sticker p-6 text-[16px] text-ink-soft flex items-center gap-2">
-                                                        <Ico name="clock" size={18} />{now < dueOf(0) ? `第 1 週作業截止（${md(WEEKS[0].due)} 23:59）後，這裡會出現你要回饋的 ${PEERS_PER_WEEK} 位同學。` : '營期的回饋都結束了，辛苦了！'}
+                                                        <Ico name="clock" size={18} />{now < dueOf(0) ? (() => { const f = WEEKS.findIndex((_, i) => peerOn(i)); return `第 ${f + 1} 週作業截止（${md(WEEKS[f].due)} 23:59）後，這裡會出現你要回饋的 ${PEERS_PER_WEEK} 位同學。`; })() : '營期的回饋都結束了，辛苦了！'}
                                                     </div>
                                                 ) : st.items.length === 0 ? (
                                                     <div className="sticker p-6 text-[16px] text-ink-soft">{weekLabel(fws)}你沒有準時交作業，所以這次沒有分配到回饋任務。想留言的話可以到「作品牆」。</div>
