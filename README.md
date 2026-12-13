@@ -66,6 +66,8 @@ student3@gmail.com, 阿美, both
 
 ## 常見問題
 
-- **學員說登不進去**：多半是從 LINE / IG 裡直接點開。Google 不允許在這些 App 內登入，請他用 Safari / Chrome 開啟。網頁上也會自動提示。
+- **在 LINE 分享網址時，請用這個版本**：`https://candicehsieh666-bot.github.io/seocamp2/?openExternalBrowser=1`。學員點了會直接用 Safari / Chrome 打開（LINE 內建瀏覽器沒辦法用 Google 登入）。
+- **學員說登不進去**：多半是從 LINE / IG 裡直接點開。請他點右上角「⋯」選「用瀏覽器開啟」，或按登入頁的「複製網址」貼到 Safari / Chrome。
+- **iPhone 登入後畫面跑到別的網頁**：登入其實成功了，是 Safari 跳到別的分頁。切回作業繳交區的分頁就好。
 - **顯示「不在名單裡」**：他登入的 Google 帳號跟名單上的 email 不一樣。
 - **學員連結貼錯**：截止前可以自己刪掉重交；截止後只有管理員能刪（避免回饋分配被打亂）。
