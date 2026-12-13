@@ -209,11 +209,11 @@
             }
         };
 
-        // 【參加者資料】登入後要先填：SEO 營填網站、社群營填 IG 或 FB（至少一個）。教練不用填
+        // 【參加者資料】登入後要先填：SEO 營填網站、社群營在 IG 和 FB 粉專裡選一個。教練不用填
         const PROFILE_FIELDS = {
             seo:    { fields: [{ key: 'site', label: '你的網站', placeholder: '例如 https://你的網站.com' }], need: 'all' },
             social: { fields: [{ key: 'ig', label: 'Instagram', placeholder: '例如 https://www.instagram.com/帳號 或 @帳號' },
-                               { key: 'fb', label: 'Facebook 粉專', placeholder: '例如 https://www.facebook.com/粉專名稱' }], need: 'any' }
+                               { key: 'fb', label: 'Facebook 粉專', placeholder: '例如 https://www.facebook.com/粉專名稱 或 @粉專名稱' }], need: 'one' }
         };
         const PROFILE_LABEL = { site: '網站', ig: 'IG', fb: 'FB' };
 
@@ -521,6 +521,11 @@
         function ProfileScreen({ camps, profiles, onSave, onCancel, name }) {
             const [vals, setVals] = useState(() => Object.fromEntries(camps.map(c => [c,
                 Object.fromEntries(PROFILE_FIELDS[c].fields.map(f => [f.key, (profiles[c] && profiles[c][f.key]) || '']))])));
+            // 「選一個」的營隊（社群營）：記住選了 IG 還是 FB
+            const [pick, setPick] = useState(() => Object.fromEntries(camps.map(c => {
+                const fs = PROFILE_FIELDS[c].fields, pr = profiles[c] || {};
+                return [c, (fs.find(f => pr[f.key]) || fs[0]).key];
+            })));
             const [err, setErr] = useState('');
             const [busy, setBusy] = useState(false);
             const save = async () => {
@@ -528,10 +533,20 @@
                 const out = {};
                 for (const c of camps) {
                     const cfg = PROFILE_FIELDS[c];
-                    const v = Object.fromEntries(cfg.fields.map(f => [f.key, normalizeProfileUrl(f.key, vals[c][f.key])]));
+                    let v;
+                    if (cfg.need === 'one') {
+                        // 只留選的那一個；貼的是另一個平台的網址就自動改過去
+                        let key = pick[c];
+                        const raw = vals[c][key] || '';
+                        if (/facebook\.com|fb\.com|fb\.me/i.test(raw)) key = 'fb';
+                        else if (/instagram\.com|instagr\.am/i.test(raw)) key = 'ig';
+                        v = Object.fromEntries(cfg.fields.map(f => [f.key, f.key === key ? normalizeProfileUrl(key, raw) : '']));
+                    } else {
+                        v = Object.fromEntries(cfg.fields.map(f => [f.key, normalizeProfileUrl(f.key, vals[c][f.key])]));
+                    }
                     const filled = cfg.fields.filter(f => v[f.key]);
                     if (cfg.need === 'all' && filled.length < cfg.fields.length) { setErr(`請填寫${CAMPS[c].title}的${cfg.fields.map(f => f.label).join('、')}`); return; }
-                    if (cfg.need === 'any' && filled.length === 0) { setErr(`${CAMPS[c].title}請至少填一個：${cfg.fields.map(f => f.label).join(' 或 ')}`); return; }
+                    if (cfg.need !== 'all' && filled.length === 0) { setErr(`請填寫你在${CAMPS[c].title}要經營的 ${cfg.fields.map(f => f.label).join(' 或 ')}`); return; }
                     const bad = filled.find(f => !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(v[f.key]));
                     if (bad) { setErr(`「${bad.label}」看起來不是網址，請貼上完整網址`); return; }
                     out[c] = v;
@@ -555,12 +570,24 @@
                                 <div key={c}>
                                     <div className="flex items-center gap-2 mb-3">
                                         <span className="text-[13px] font-bold px-2.5 py-0.5 rounded-full text-white" style={{ background: CAMPS[c].color }}>{CAMPS[c].title}</span>
-                                        {PROFILE_FIELDS[c].need === 'any' && <span className="text-[14px] text-ink-soft">至少填一個</span>}
+                                        {PROFILE_FIELDS[c].need === 'one' && <span className="text-[14px] text-ink-soft">選一個你這次要經營的</span>}
                                     </div>
+                                    {PROFILE_FIELDS[c].need === 'one' && (
+                                        <div className="flex gap-2 mb-3" role="radiogroup">
+                                            {PROFILE_FIELDS[c].fields.map(f => (
+                                                <button key={f.key} role="radio" aria-checked={pick[c] === f.key}
+                                                    onClick={() => setPick(prev => ({ ...prev, [c]: f.key }))}
+                                                    className={`flex-1 rounded-xl py-2.5 text-[16px] font-bold transition ${pick[c] === f.key ? 'bg-accent text-white' : 'bg-paper text-ink-soft'}`}
+                                                    style={{ border: pick[c] === f.key ? '2px solid var(--ink)' : '1px solid var(--line)' }}>
+                                                    {f.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                     <div className="space-y-3">
-                                        {PROFILE_FIELDS[c].fields.map(f => (
+                                        {PROFILE_FIELDS[c].fields.filter(f => PROFILE_FIELDS[c].need !== 'one' || f.key === pick[c]).map(f => (
                                             <label key={f.key} className="block">
-                                                <span className="text-[14px] font-bold">{f.label}</span>
+                                                {PROFILE_FIELDS[c].need !== 'one' && <span className="text-[14px] font-bold">{f.label}</span>}
                                                 <input value={vals[c][f.key]} inputMode="url" autoCapitalize="none" autoCorrect="off"
                                                     onChange={e => { const x = e.target.value; setVals(prev => ({ ...prev, [c]: { ...prev[c], [f.key]: x } })); }}
                                                     placeholder={f.placeholder}
