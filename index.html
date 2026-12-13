@@ -342,8 +342,8 @@
         );
 
         // 可以換行的回饋框：Enter 換行，Ctrl / ⌘ + Enter 或按按鈕送出
-        function CommentBox({ placeholder, onSubmit }) {
-            const [text, setText] = useState('');
+        function CommentBox({ placeholder, onSubmit, initial, submitLabel, onCancel }) {
+            const [text, setText] = useState(initial || '');
             const [busy, setBusy] = useState(false);
             const ref = useRef(null);
             useEffect(() => {
@@ -356,12 +356,12 @@
                 const t = text.replace(/\s+$/, '').replace(/^\s*\n/, '');
                 if (!t.trim() || busy) return;
                 setBusy(true);
-                try { await onSubmit(t); setText(''); }
+                try { await onSubmit(t); if (!onCancel) setText(''); }
                 finally { setBusy(false); }
             };
             return (
-                <div className="mt-5">
-                    <textarea ref={ref} value={text} rows={3}
+                <div className={onCancel ? 'mt-2' : 'mt-5'}>
+                    <textarea ref={ref} value={text} rows={3} autoFocus={!!onCancel}
                         onChange={e => setText(e.target.value)}
                         onKeyDown={e => {
                             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
@@ -371,10 +371,13 @@
                     <div className="flex items-center justify-between gap-3 mt-2.5">
                         <span className="text-[12px] text-ink-muted hidden md:inline">Enter 換行・Ctrl／⌘ + Enter 送出</span>
                         <span className="md:hidden"></span>
-                        <button onClick={send} disabled={busy || !text.trim()}
-                            className="sticker-sm pressable px-5 py-1.5 text-[16px] bg-accent text-white shrink-0">
-                            {busy ? '送出中…' : '送出'}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                            {onCancel && <button onClick={onCancel} className="px-4 py-1.5 text-[16px] text-ink-soft rounded-xl hover:bg-black/5">取消</button>}
+                            <button onClick={send} disabled={busy || !text.trim() || (onCancel && text.trim() === (initial || '').trim())}
+                                className="sticker-sm pressable px-5 py-1.5 text-[16px] bg-accent text-white shrink-0">
+                                {busy ? '儲存中…' : (submitLabel || '送出')}
+                            </button>
+                        </div>
                     </div>
                 </div>
             );
@@ -670,7 +673,8 @@
             const [statusTab, setStatusTab] = useState('badges');
             const [adminTab, setAdminTab] = useState('overview');
             const [peerWeek, setPeerWeek] = useState(null);
-            const [openWork, setOpenWork] = useState(null);   // 作品牆：正在看哪一份作品的回饋
+            const [openWork, setOpenWork] = useState(null);
+            const [editingId, setEditingId] = useState(null);   // 正在編輯哪一則回饋   // 作品牆：正在看哪一份作品的回饋
             useEffect(() => {
                 if (!openWork) return;
                 const onKey = (e) => { if (e.key === 'Escape') setOpenWork(null); };
@@ -882,6 +886,15 @@
                 showToast(finishing ? '這次的回饋全部完成了！' : '回饋送出了', finishing);
             };
 
+            const saveEdit = async (k, c, text) => {
+                const fb = window.fb;
+                try {
+                    await fb.updateDoc(docRef('camps', k, 'comments', c.id), { text, editedAt: fb.serverTimestamp() });
+                    setEditingId(null);
+                    showToast('回饋已更新');
+                } catch (e) { showToast('儲存失敗，請重新整理再試一次'); console.error(e); throw e; }
+            };
+
             const toggleLike = async (k, c) => {
                 const fb = window.fb;
                 const likedBy = c.likedBy || [];
@@ -972,8 +985,12 @@
                                 {c.mid === a.mid && <span className="text-ink-muted">· 作者補充</span>}
                                 {c.isCoach && c.mid !== a.mid && <CoachTag />}
                             </span>
-                            <span className="text-[14px] text-ink-muted tnum shrink-0">{fmtDate(c.createdAt)}</span>
+                            <span className="text-[14px] text-ink-muted tnum shrink-0">{fmtDate(c.createdAt)}{c.editedAt ? '・已編輯' : ''}</span>
                         </div>
+                        {editingId === c.id ? (
+                            <CommentBox key={'edit-' + c.id} initial={c.text} submitLabel="儲存" placeholder="寫下你的回饋…（可以換行）"
+                                onSubmit={(t) => saveEdit(k, c, t)} onCancel={() => setEditingId(null)} />
+                        ) : <>
                         <p className="text-[16px] leading-relaxed mt-2 whitespace-pre-wrap break-words">{c.text}</p>
                         <div className="flex items-center gap-4 mt-2">
                             <button onClick={() => toggleLike(k, c)}
@@ -981,11 +998,15 @@
                                 <Ico name="heart" size={17} fill={isLiked} />
                                 <span className="fun text-[14px] tnum">{likedBy.length || ''}</span>
                             </button>
+                            {authUser && c.uid === authUser.uid && (
+                                <button onClick={() => setEditingId(c.id)} className="text-[14px] text-ink-muted hover:text-accent-deep">編輯</button>
+                            )}
                             {canDelete(c) && (
                                 <button onClick={() => removeDoc(k, 'comments', c.id, '確定要刪除這則回饋嗎？')}
                                     className="text-[14px] text-ink-muted hover:text-bad">刪除</button>
                             )}
                         </div>
+                        </>}
                     </div>
                 );
             };

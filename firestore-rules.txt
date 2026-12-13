@@ -100,9 +100,14 @@ service cloud.firestore {
                     && request.resource.data.likedBy.size() == 0
                     && request.resource.data.createdAt == request.time;
       allow delete: if ((inCamp(camp) || isAdmin()) && resource.data.uid == request.auth.uid) || isAdmin();
-      // 送出後內容不能改，只開放按讚
+      // 大家都可以按讚；只有寫的人自己可以改內容（只能改文字，會記錄編輯時間）
       allow update: if (inCamp(camp) || isAdmin())
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
+                    && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
+                        || (resource.data.uid == request.auth.uid
+                            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+                            && request.resource.data.text is string
+                            && request.resource.data.text.size() > 0
+                            && request.resource.data.editedAt == request.time));
     }
   }
 }
