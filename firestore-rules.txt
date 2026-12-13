@@ -83,6 +83,7 @@ service cloud.firestore {
                     && request.resource.data.role == me().roles[camp]
                     && request.resource.data.week is int
                     && request.resource.data.url is string
+                    && request.resource.data.url.matches('https?://[^\\s]+')   // 只收 http(s) 開頭、沒有空白的網址
                     && request.resource.data.createdAt == request.time;   // 時間由伺服器決定，不能假造
       allow delete: if (inCamp(camp) && resource.data.uid == request.auth.uid) || isAdmin();
       allow update: if false;

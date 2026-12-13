@@ -855,7 +855,9 @@
 
             /* --- 動作 --------------------------------------------- */
             const submitAssignment = async (k, week, url) => {
-                url = (url || '').trim();
+                // 只取第一個網址：去掉前後空白、從網頁上一起複製到的「↗」、句尾標點
+                const m = (url || '').match(/https?:\/\/[^\s↗，。、！？）」』】]+/i);
+                url = m ? m[0].replace(/[)）\]】」』，。、,]+$/, '') : (url || '').trim();
                 if (!url) return false;
                 if (!/^https?:\/\//i.test(url)) { showToast('請貼上完整網址（https:// 開頭）'); return false; }
                 const fb = window.fb;
@@ -1033,7 +1035,7 @@
                                     {tag}
                                 </div>
                                 <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 mt-0.5 text-left block max-w-full truncate">
-                                    {hostOf(a.url)} ↗
+                                    {hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span>
                                 </button>
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0">
@@ -1128,7 +1130,7 @@
                                     {(coachMode(k) || d.showWeek) && <span className="text-[13px] font-normal text-ink-muted tnum">W{a.week + 1}</span>}
                                     {a.role === 'student' && tsOf(a) > dueOf(a.week) && <span className="text-[13px] font-normal text-warn">遲交</span>}
                                 </div>
-                                <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">打開作品：{hostOf(a.url)} ↗</button>
+                                <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4 text-left block max-w-full truncate">打開作品：{hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span></button>
                             </div>
                             <span className={`text-[16px] shrink-0 flex items-center gap-1.5 ${done ? 'text-ok' : 'text-accent'}`}>
                                 <Ico name={done ? 'check' : 'square'} size={16} />{done ? '已回饋' : '待回饋'}
@@ -1416,7 +1418,7 @@
                                                                 <span className="fun text-[16px] sticker-sm px-3 py-1" style={{ boxShadow: 'none' }}>W{a.week + 1}</span>
                                                                 <span className="text-[16px]">{CAMPS[k].tasks[a.week]}</span>
                                                             </div>
-                                                            <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} ↗</button>
+                                                            <button onClick={() => openLink(a.url)} className="text-[16px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span></button>
                                                         </div>
                                                         {rv.length > 0 && myRole !== 'coach' && (
                                                             <p className="text-[14px] text-ink-muted mt-2">負責回饋你的同學：{rv.map(m => nameOf(k, m)).join('、')}</p>
@@ -1641,7 +1643,7 @@
                         </div>
                         {mine ? (
                             <div className="flex items-center justify-between gap-4 mt-4 sticker-sm px-4 py-2.5 bg-accent-soft" style={{ boxShadow: 'none' }}>
-                                <button onClick={() => openLink(mine.url)} className="text-[16px] text-accent-deep truncate underline underline-offset-4 text-left">{mine.url} ↗</button>
+                                <button onClick={() => openLink(mine.url)} className="text-[16px] text-accent-deep truncate underline underline-offset-4 text-left">{mine.url} <span className="select-none" aria-hidden="true">↗</span></button>
                                 {canDeleteAssignment(mine) && (
                                     <button onClick={() => removeDoc(k, 'assignments', mine.id, '確定要刪除這份作業嗎？刪掉之後可以重新上傳。', '已刪除')}
                                         className="text-[14px] text-ink-muted hover:text-bad shrink-0">刪除</button>
@@ -1729,7 +1731,7 @@
                             <span className="text-[16px] font-bold">{a.name}</span>
                             {a.role === 'guest' && <span className="text-[12px] text-ink-muted">陪跑參與</span>}
                             {tsOf(a) > dueOf(a.week) && a.role === 'student' && <span className="text-[12px] text-warn">遲交</span>}
-                            <button onClick={() => openLink(a.url)} className="text-[14px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} ↗</button>
+                            <button onClick={() => openLink(a.url)} className="text-[14px] text-accent-deep underline underline-offset-4">{hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span></button>
                             <span className="flex-1"></span>
                             {extra && rv.length > 0 && (
                                 <span className="text-[14px] text-ink-soft">
