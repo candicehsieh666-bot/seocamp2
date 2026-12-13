@@ -725,9 +725,11 @@
             const myCamps = member ? CAMP_KEYS.filter(k => (member.roles || {})[k] || isAdmin) : [];
             const activeCamp = myCamps.includes(camp) ? camp : myCamps[0];
             const roleIn = (k) => (member && member.roles && member.roles[k]) || (isAdmin ? 'coach' : null);
-            // 兩位教練（管理員）在兩營都用教練模式：先回饋，自己的文章選填
+            // 兩位教練（管理員）在兩營都是「先回饋所有人、再上傳自己的文章」；
+            // 本營教練的文章是選填，陪跑參與（guest）照樣要交
             const coachMode = (k) => isAdmin || roleIn(k) === 'coach';
-            const shownRole = (k) => coachMode(k) ? 'coach' : roleIn(k);
+            const uploadOptional = (k) => roleIn(k) === 'coach';
+            const shownRole = (k) => roleIn(k);
             const myId = member ? member.id : null;
             useEffect(() => { applyCampTheme(activeCamp || 'seo'); }, [activeCamp]);
 
@@ -912,10 +914,10 @@
                 const r = roleIn(c);
                 if (coachMode(c)) {
                     const last = activeWeeks[activeWeeks.length - 1];
-                    return data[c].assignments.some(a => a.role !== 'coach' && a.mid !== myId && a.week <= last
-                        && !data[c].comments.some(x => x.assignmentId === a.id && x.mid === myId));
+                    if (data[c].assignments.some(a => a.role !== 'coach' && a.mid !== myId && a.week <= last
+                        && !data[c].comments.some(x => x.assignmentId === a.id && x.mid === myId))) return true;
                 }
-                if (now <= dueOf(activeWeek) && activeWeeks.some(i => !subOf(c, myId, i))) return true;
+                if (!uploadOptional(c) && now <= dueOf(activeWeek) && activeWeeks.some(i => !subOf(c, myId, i))) return true;
                 if (r === 'student' && feedbackWeeks.some(fw => statsOf(c, myId, fw).remaining.length > 0)) return true;
                 return false;
             };
@@ -1217,7 +1219,7 @@
                                             </div>
                                         )}
 
-                                        {stepNo(isCoachHere ? 2 : 1, isCoachHere ? '上傳你的文章' : '交作業', isCoachHere ? <span className="text-[14px] font-normal text-ink-soft">選填，同學可以自由留言</span> : null)}
+                                        {stepNo(isCoachHere ? 2 : 1, isCoachHere ? '上傳你的文章' : '交作業', isCoachHere && uploadOptional(k) ? <span className="text-[14px] font-normal text-ink-soft">選填，同學可以自由留言</span> : null)}
                                         <div className="space-y-5">{ws.map(i => <React.Fragment key={i}>{UploadRow({ i })}</React.Fragment>)}</div>
 
                                         {isStudent && (
@@ -1580,12 +1582,12 @@
                 const isNow = activeWeeks.includes(i);
                 const st = mine
                     ? (tsOf(mine) <= due ? { i: 'check', t: '準時', c: 'text-ok' } : { i: 'alert', t: '遲交', c: 'text-warn' })
-                    : coachMode(k) ? { i: 'minus', t: '選填', c: 'text-ink-faint' }
+                    : uploadOptional(k) ? { i: 'minus', t: '選填', c: 'text-ink-faint' }
                     : passed ? { i: 'x', t: '沒交', c: 'text-bad' }
                     : isNow ? { i: 'arrow', t: '本週', c: 'text-accent' }
                     : { i: 'square', t: '還沒到', c: 'text-ink-faint' };
                 return (
-                    <div className={`sticker p-5 md:p-6 ${isNow && !mine && !coachMode(k) ? 'hero' : ''} ${mine ? 'done' : ''} ${!isNow && passed && mine ? 'opacity-70' : ''}`}>
+                    <div className={`sticker p-5 md:p-6 ${isNow && !mine && !uploadOptional(k) ? 'hero' : ''} ${mine ? 'done' : ''} ${!isNow && passed && mine ? 'opacity-70' : ''}`}>
                         <div className="flex items-center gap-4 flex-wrap">
                             <div className="fun text-[18px] w-12 h-12 shrink-0 flex items-center justify-center sticker-sm"
                                 style={{ background: isNow ? 'var(--accent)' : 'var(--paper)', color: isNow ? '#fff' : 'var(--ink)' }}>W{i + 1}</div>
