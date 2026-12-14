@@ -2004,8 +2004,37 @@
                         </div>
                     );
                 };
+                // 誰已經登入過：第一次登入一定要填網站 / IG，所以有填資料 = 已加入
+                const joinList = cd.roster.filter(m => m.role !== 'coach');
+                const joined = joinList.filter(m => cd.profiles[m.id]);
+                const notJoined = joinList.filter(m => !cd.profiles[m.id]);
                 return (
                     <div className="space-y-8">
+                        <div>
+                            <div className="text-[18px] font-bold mb-1 flex items-center gap-2"><Ico name="users" size={18} className="text-accent" />誰已經加入系統（{joined.length} / {joinList.length}）</div>
+                            <p className="text-[14px] text-ink-soft mb-3">登入過、而且填好網站／IG 的人算「已加入」。</p>
+                            {notJoined.length > 0 ? (
+                                <div className="sticker-sm p-4 mb-3" style={{ background: 'var(--paper)' }}>
+                                    <div className="text-[15px] font-bold text-warn mb-2">還沒加入（{notJoined.length}）</div>
+                                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[16px]">
+                                        {notJoined.map(m => <span key={m.id}>{m.name}{m.role === 'guest' ? '（陪跑參與）' : ''}</span>)}
+                                    </div>
+                                </div>
+                            ) : <p className="text-[16px] text-ok mb-3">全部的人都加入了！</p>}
+                            {joined.length > 0 && (
+                                <div className="sticker-sm p-4">
+                                    <div className="text-[15px] font-bold text-ok mb-2">已加入（{joined.length}）</div>
+                                    <div className="space-y-1.5">
+                                        {joined.map(m => (
+                                            <div key={m.id} className="flex items-center gap-3 flex-wrap text-[16px]">
+                                                <span className="min-w-[4.5em]">{m.name}</span>
+                                                {ProfileLinks({ mid: m.id, size: 13 })}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                         <div>
                             <div className="text-[18px] font-bold mb-3 flex items-center gap-2"><Ico name="shield" size={18} className="text-accent" />教練還沒回饋的作業（{noCoach.length}）</div>
                             {noCoach.length === 0 ? <p className="text-[16px] text-ok">全部回完了！</p> :
