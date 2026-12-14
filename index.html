@@ -1262,6 +1262,10 @@
                                     {hostOf(a.url)} <span className="select-none" aria-hidden="true">↗</span>
                                 </button>
                                 <div className="mt-1">{ProfileLinks({ mid: a.mid })}</div>
+                                {isAdmin && !isSelf && (
+                                    <button onClick={() => { removeDoc(k, 'assignments', a.id, `確定要刪除 ${a.name} 第 ${a.week + 1} 週的這份作業嗎？（管理員）\n刪掉後這份作業和它的回饋都不會再顯示，回饋分配也會重新計算。`, '已刪除'); }}
+                                        className="mt-2 text-[13px] text-ink-muted hover:text-bad underline underline-offset-4">刪除這份作業（管理員）</button>
+                                )}
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {!isSelf && (iCommented || duty) && (
