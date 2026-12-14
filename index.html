@@ -204,8 +204,8 @@
                 title: "社群陪跑營", short: "社群", coach: "Irene", color: "#8A62C8",
                 tasks: ["社群定位與策略", "IG 圖文／短影音 #1", "IG 圖文／短影音 #2", "IG 圖文／短影音 #3", "IG 圖文／短影音 #4", "IG 圖文／短影音 #5"],
                 hints: ["貼上社群定位與策略的連結（Google 簡報／文件請開啟檢視權限）",
-                        "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址",
-                        "貼上 IG 貼文或短影音的網址", "貼上 IG 貼文或短影音的網址"]
+                        "貼上單篇貼文或 Reels 的網址（帳號要公開）", "貼上單篇貼文或 Reels 的網址（帳號要公開）", "貼上單篇貼文或 Reels 的網址（帳號要公開）",
+                        "貼上單篇貼文或 Reels 的網址（帳號要公開）", "貼上單篇貼文或 Reels 的網址（帳號要公開）"]
             }
         };
 
@@ -406,8 +406,69 @@
         /* 文章縮圖：用 WordPress 的免費截圖服務（mShots）。
            第一次截圖要幾秒，所以載入後會再重抓一次；IG、要登入的頁面截不到，改顯示網站圖示 */
         const NO_SHOT = /(instagram\.com|facebook\.com|threads\.net|tiktok\.com|docs\.google\.com|drive\.google\.com|notion\.)/i;
+        /* IG / FB 單篇貼文：網址會自動換成官方的嵌入（公開帳號才看得到） */
+        function parseEmbed(url) {
+            if (!url) return null;
+            const ig = url.match(/instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/i);
+            if (ig) {
+                const type = /^reel/i.test(ig[1]) ? 'reel' : ig[1].toLowerCase();
+                const permalink = `https://www.instagram.com/${type}/${ig[2]}/`;
+                return { kind: 'ig', permalink, thumb: permalink + 'embed/' };
+            }
+            if (/facebook\.com|fb\.watch/i.test(url) &&
+                /\/(posts|permalink|photo|photos|videos|reel|watch|share|story)\b|story_fbid|fb\.watch/i.test(url)) {
+                const clean = url.split('#')[0];
+                const isVideo = /\/(videos|reel|watch)\b|fb\.watch|\/share\/[vr]\//i.test(clean);
+                const href = encodeURIComponent(clean);
+                const base = isVideo ? 'https://www.facebook.com/plugins/video.php' : 'https://www.facebook.com/plugins/post.php';
+                return { kind: 'fb', thumb: `${base}?href=${href}&show_text=false&width=500`, full: `${base}?href=${href}&show_text=true&width=500`, isVideo };
+            }
+            return null;
+        }
+        let igScriptPromise = null;
+        const loadIgScript = () => igScriptPromise || (igScriptPromise = new Promise((ok) => {
+            const sc = document.createElement('script');
+            sc.src = 'https://www.instagram.com/embed.js'; sc.async = true;
+            sc.onload = ok; sc.onerror = ok;
+            document.body.appendChild(sc);
+        }));
+
+        /* 回饋視窗、本週任務裡的完整貼文 */
+        function SocialEmbed({ url }) {
+            const e = parseEmbed(url);
+            const ref = useRef(null);
+            useEffect(() => {
+                if (!e || e.kind !== 'ig' || !ref.current) return;
+                // 交給 IG 官方的 embed.js 排版（會自動調高度），React 不管這一塊的內容
+                ref.current.innerHTML = `<blockquote class="instagram-media" data-instgrm-permalink="${e.permalink}" data-instgrm-version="14" style="margin:0 auto;max-width:480px;min-width:280px;width:100%;border-radius:12px"><a href="${e.permalink}" target="_blank" rel="noopener">在 Instagram 上查看這篇貼文</a></blockquote>`;
+                loadIgScript().then(() => { try { window.instgrm && window.instgrm.Embeds.process(); } catch (x) {} });
+            }, [url]);
+            if (!e) return null;
+            if (e.kind === 'ig') return <div ref={ref} className="flex justify-center"></div>;
+            return (
+                <div className="flex justify-center">
+                    <iframe src={e.full} title="Facebook 貼文" loading="lazy" allow="encrypted-media; picture-in-picture; web-share"
+                        className="w-full rounded-xl bg-white" style={{ maxWidth: 500, height: e.isVideo ? 480 : 640, border: 0 }}></iframe>
+                </div>
+            );
+        }
+
         function Thumb({ url }) {
             const host = hostOf(url);
+            const emb = parseEmbed(url);
+            if (emb) {
+                // 卡片縮圖：把嵌入的貼文放進去、裁成一樣大小（IG 往上移，蓋掉帳號列，只露出圖片）
+                return (
+                    <div className="relative w-full overflow-hidden" style={{ aspectRatio: '16 / 10', background: 'var(--accent-soft)' }}>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-accent-deep">
+                            <span className="text-[14px] font-bold">{emb.kind === 'ig' ? 'Instagram' : 'Facebook'} 貼文載入中…</span>
+                        </div>
+                        <iframe src={emb.thumb} title="" loading="lazy" scrolling="no" tabIndex={-1} aria-hidden="true"
+                            className="absolute left-1/2 bg-white"
+                            style={{ width: 'max(100%, 340px)', height: 900, top: emb.kind === 'ig' ? -56 : 0, transform: 'translateX(-50%)', border: 0, pointerEvents: 'none' }}></iframe>
+                    </div>
+                );
+            }
             const canShot = /^https?:\/\//i.test(url || '') && !NO_SHOT.test(url);
             const [v, setV] = useState(0);
             const [failed, setFailed] = useState(!canShot);
@@ -976,6 +1037,8 @@
                 // 只取第一個網址：去掉前後空白、從網頁上一起複製到的「↗」、句尾標點
                 const m = (url || '').match(/https?:\/\/[^\s↗，。、！？）」』】]+/i);
                 url = m ? m[0].replace(/[)）\]】」』，。、,]+$/, '') : (url || '').trim();
+                // IG 網址後面的追蹤參數（?igsh=…、?utm_…）拿掉
+                if (/instagram\.com/i.test(url)) url = url.split('?')[0];
                 if (!url) return false;
                 if (!/^https?:\/\//i.test(url)) { showToast('請貼上完整網址（https:// 開頭）'); return false; }
                 const fb = window.fb;
@@ -1300,6 +1363,12 @@
                                 <Ico name={done ? 'check' : 'square'} size={16} />{done ? '已回饋' : '待回饋'}
                             </span>
                         </div>
+                        {parseEmbed(a.url) && (
+                            <details className="mt-4">
+                                <summary className="cursor-pointer text-[15px] text-accent-deep select-none">在這裡看貼文</summary>
+                                <div className="mt-3"><SocialEmbed url={a.url} /></div>
+                            </details>
+                        )}
                         {authorNotes.length > 0 && (
                             <div className="mt-4 space-y-3">{authorNotes.map(c => <React.Fragment key={c.id}>{CommentItem({ c, a })}</React.Fragment>)}</div>
                         )}
@@ -1554,7 +1623,10 @@
                                                             <span className="text-[16px] font-bold">{oa.name} 的作品・第 {oa.week + 1} 週</span>
                                                             <button onClick={() => setOpenWork(null)} className="w-9 h-9 rounded-full hover:bg-black/5 flex items-center justify-center" aria-label="關閉"><Ico name="x" size={20} /></button>
                                                         </div>
-                                                        <div className="p-4 sm:p-5">{WorkCard({ a: oa, duty: opened ? dutyIds.get(oa.id) : undefined })}</div>
+                                                        <div className="p-4 sm:p-5">
+                                                            {parseEmbed(oa.url) && <div className="mb-5"><SocialEmbed key={oa.id} url={oa.url} /></div>}
+                                                            {WorkCard({ a: oa, duty: opened ? dutyIds.get(oa.id) : undefined })}
+                                                        </div>
                                                     </div>
                                                 </div>, document.body
                                             );
