@@ -290,6 +290,8 @@
             </svg>
         );
 
+        // 舊資料裡可能混到「 ↗」或空白（修正前從畫面複製貼上的），顯示和打開時一律清掉
+        const cleanUrl = (url) => (url || '').replace(/[\s\u2197]+$/u, '').replace(/^\s+/, '');
         const openLink = (url) => { if (url) window.open(url, '_blank', 'noopener'); };
         const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return '連結'; } };
         const greeting = () => {
@@ -943,7 +945,7 @@
                 const patch = (k, p) => setData(prev => ({ ...prev, [k]: { ...prev[k], ...p } }));
                 campsKey.split(',').forEach(k => {
                     unsubs.push(fb.onSnapshot(col('camps', k, 'assignments'),
-                        s => patch(k, { assignments: s.docs.map(d => ({ id: d.id, ...d.data() })), loaded: true }),
+                        s => patch(k, { assignments: s.docs.map(d => { const x = d.data(); return { id: d.id, ...x, url: cleanUrl(x.url) }; }), loaded: true }),
                         e => console.warn(k, 'assignments', e)));
                     unsubs.push(fb.onSnapshot(col('camps', k, 'comments'), s => {
                         const list = s.docs.map(d => ({ id: d.id, ...d.data() }));
